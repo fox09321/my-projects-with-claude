@@ -1,0 +1,118 @@
+// Teste de fumaça dos arquivos gerados (desktop e mobile) num Chromium headless.
+// Requer Playwright:  npm run build && npm run test:gpu
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+
+let playwright = null;
+try { playwright = await import('playwright'); } catch (_) {
+  try { playwright = createRequire(import.meta.url)('playwright'); } catch (_) { /* ausente */ }
+}
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const url = (file, hash = '') => pathToFileURL(path.join(root, file)).href + (hash ? '#' + hash : '');
+const skip = !playwright && 'playwright não instalado';
+
+// Avisos de desempenho do driver (ex.: "GPU stall due to ReadPixels" do próprio screenshot) não são erros
+const isRealError = m => !/GL Driver Message|GPU stall/i.test(m);
+
+async function open(browser, file, hash, ctxOpts) {
+  const ctx = await browser.newContext(ctxOpts);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error' && isRealError(m.text())) errors.push(m.text()); });
+  await page.goto(url(file, hash));
+  await page.waitForSelector('#loading', { state: 'detached', timeout: 60000 });
+  return { ctx, page, errors };
+}
+
+const statusText = page => page.evaluate(() => (document.querySelector('#hud-text') || document.querySelector('#chip')).textContent);
+async function waitReady(page, ms = 60000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (/pronto/i.test(await statusText(page))) return true;
+    await page.waitForTimeout(300);
+  }
+  return false;
+}
+const hashParam = (page, k) => page.evaluate(k => new URLSearchParams(location.hash.slice(1)).get(k), k);
+// O estado vai para a URL com debounce (e a inércia do arrasto o adia): espera a condição.
+async function waitHash(page, k, pred, ms = 15000) {
+  const t0 = Date.now();
+  let v = null;
+  while (Date.now() - t0 < ms) {
+    v = await hashParam(page, k);
+    if (pred(v)) return v;
+    await page.waitForTimeout(250);
+  }
+  assert.fail(`parâmetro "${k}" na URL não atingiu o esperado (valor: ${v})`);
+}
+
+test('desktop: inicia, refina, responde a gestos e roda todos os cenários', { skip }, async () => {
+  const browser = await playwright.chromium.launch();
+  try {
+    const { page, errors } = await open(browser, 'Buraco Negro 3D.html', 'quality=low&animate=0', { viewport: { width: 900, height: 560 } });
+    assert.ok(await waitReady(page), 'refinamento não terminou: ' + await statusText(page));
+
+    // arrastar orbita a câmera (o azimute vai para a URL)
+    const box = await page.locator('#gl').boundingBox();
+    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.7 - 120, box.y + box.height * 0.5, { steps: 6 });
+    await page.mouse.up();
+    await waitHash(page, 'azim', v => Math.abs(Number(v)) > 5);
+
+    // roda do mouse aproxima
+    await page.mouse.wheel(0, -400);
+    await waitHash(page, 'dist', v => v !== null && Number(v) < 32);
+
+    // teclado: G alterna a grade
+    await page.keyboard.press('g');
+    await waitHash(page, 'sky', v => v === 'grid');
+
+    // todos os cenários renderizam sem erro
+    const n = await page.locator('.preset').count();
+    for (let i = 0; i < n; i++) {
+      await page.locator('.preset').nth(i).click();
+      await page.waitForTimeout(350);
+      assert.equal(await page.locator('.preset').nth(i).getAttribute('aria-pressed'), 'true');
+    }
+    // painel de dados
+    await page.keyboard.press('i');
+    await page.waitForSelector('#data:not([hidden]) .data-table');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('mobile: inicia no iPhone, folha deslizante, pinça e cenário', { skip }, async () => {
+  const browser = await playwright.chromium.launch();
+  try {
+    const { page, errors, ctx } = await open(browser, 'Buraco Negro Mobile.html', 'animate=0', { ...playwright.devices['iPhone 13'] });
+    assert.ok(await waitReady(page), 'refinamento não terminou: ' + await statusText(page));
+
+    // abre os ajustes e muda de aba
+    await page.click('[data-sheet="controls"]');
+    await page.waitForSelector('#sheet.open');
+    await page.click('.tab[data-group="disk"]');
+    assert.equal(await page.locator('.group-pane[data-group="disk"]').isVisible(), true);
+    await page.click('#sheet-close');
+
+    // pinça com dois dedos (CDP) aproxima a câmera
+    const cdp = await ctx.newCDPSession(page);
+    const pt = (x, y, id) => ({ x, y, id, radiusX: 2, radiusY: 2, force: 1 });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(150, 420, 1), pt(240, 420, 2)] });
+    for (let k = 1; k <= 6; k++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [pt(150 - 12 * k, 420, 1), pt(240 + 12 * k, 420, 2)] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await waitHash(page, 'dist', v => v !== null && Number(v) < 34);
+
+    // cenário pela folha
+    await page.click('[data-sheet="presets"]');
+    await page.click('.preset-card[data-preset="cinema"]');
+    await waitHash(page, 'profile', v => v === 'art');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

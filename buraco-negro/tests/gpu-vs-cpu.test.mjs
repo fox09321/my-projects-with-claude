@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { readShader } from '../build.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rd = f => readFileSync(path.join(root, f), 'utf8');
@@ -36,7 +37,7 @@ test('GPU × CPU: direções no céu e captura concordam', { skip: !playwright &
     for (const f of ['src/physics/kerr.js', 'src/physics/color.js', 'src/app/params.js', 'src/app/scene.js']) {
       await page.addScriptTag({ content: rd(f).replace(/^const (\w+) =/m, 'window.$1 =') });
     }
-    const frag = rd('src/render/shaders/trace.frag.glsl').replace('#version 300 es', '#version 300 es\n#define DEBUG_OUTPUT 1');
+    const frag = readShader('trace.frag.glsl').replace('#version 300 es', '#version 300 es\n#define DEBUG_OUTPUT 1');
     for (const cfg of CONFIGS) {
       const r = await page.evaluate(({ vert, frag, cfg }) => {
         const W = 96, H = 64;
@@ -96,4 +97,97 @@ test('GPU × CPU: direções no céu e captura concordam', { skip: !playwright &
   } finally {
     await browser.close();
   }
+});
+
+test('cache de geodésicas: re-sombrear o G-buffer reproduz o traçado completo', { skip: !playwright && 'playwright não instalado' }, async () => {
+  const browser = await playwright.chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<canvas id="c" width="4" height="4"></canvas>');
+    for (const f of ['src/physics/kerr.js', 'src/physics/color.js', 'src/app/params.js', 'src/app/scene.js']) {
+      await page.addScriptTag({ content: rd(f).replace(/^const (\w+) =/m, 'window.$1 =') });
+    }
+    const src = {
+      vert: rd('src/render/shaders/fullscreen.vert.glsl'),
+      trace: readShader('trace.frag.glsl'),
+      gbuf: readShader('trace.frag.glsl').replace('#version 300 es', '#version 300 es\n#define GBUFFER 1'),
+      shade: readShader('shade.frag.glsl'),
+    };
+    for (const P of [{ spin: 0.9, elev: 8 }, { spin: 0.95, elev: 4, doppler: false, gravz: false, profile: 'art', tPeak: 5600 }, { spin: -0.5, elev: 35, turb: 0.3, opacity: 0.4 }]) {
+      const r = await page.evaluate(({ src, Pset }) => {
+        const W = 120, H = 80;
+        const gl = document.getElementById('c').getContext('webgl2');
+        gl.getExtension('EXT_color_buffer_float');
+        const prog = fs => {
+          const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+          const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, src.vert)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+          gl.bindAttribLocation(p, 0, 'aPos'); gl.linkProgram(p); return p;
+        };
+        // cria texturas na unidade 7 para não desvincular a tabela de corpo negro da unidade 0
+        const tex = (f32) => { gl.activeTexture(gl.TEXTURE7); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+          gl.texImage2D(gl.TEXTURE_2D, 0, f32 ? gl.RGBA32F : gl.RGBA16F, W, H, 0, gl.RGBA, f32 ? gl.FLOAT : gl.HALF_FLOAT, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return t; };
+        gl.bindVertexArray(gl.createVertexArray());
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        const lut = BlackbodyColor.buildLUT(1024, 2.7, 7.7);
+        const lt = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt);
+        const bindLut = () => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lt); };
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1024, 1, 0, gl.RGBA, gl.FLOAT, lut.data);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        const P = {}; for (const q of PARAMS) if ('def' in q) P[q.id] = q.def;
+        Object.assign(P, Pset);
+        const U = Scene.traceUniforms(P, 37.5, QUALITY.medium);
+        Object.assign(U, { uRes: [W, H], uJitter: [0, 0], uPixAng: 2 * U.uTanHalf / Math.min(W, H), uBB: 0, uBBInfo: [lut.log10Min, lut.log10Max, lut.N] });
+        const setU = (p, extra = {}) => {
+          gl.useProgram(p);
+          const all = Object.assign({}, U, extra), n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+          for (let i = 0; i < n; i++) {
+            const info = gl.getActiveUniform(p, i), loc = gl.getUniformLocation(p, info.name), v = all[info.name];
+            if (v === undefined) continue;
+            ({ [gl.FLOAT]: () => gl.uniform1f(loc, v), [gl.FLOAT_VEC2]: () => gl.uniform2fv(loc, v), [gl.FLOAT_VEC3]: () => gl.uniform3fv(loc, v),
+               [gl.FLOAT_VEC4]: () => gl.uniform4fv(loc, v) }[info.type] || (() => gl.uniform1i(loc, v)))();
+          }
+        };
+        const read = () => { const px = new Float32Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, px); return px; };
+        gl.viewport(0, 0, W, H);
+        // 1) traçado completo
+        const outT = tex(true); const fb1 = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb1);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, outT, 0);
+        bindLut(); setU(prog(src.trace)); gl.drawArrays(gl.TRIANGLES, 0, 3); const full = read();
+        // 2) G-buffer (MRT) + re-sombreamento
+        const g = [tex(true), tex(false), tex(false), tex(false)];
+        const fb2 = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb2);
+        g.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return { error: 'MRT incompleto' };
+        bindLut(); setU(prog(src.gbuf)); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        const outS = tex(true); const fb3 = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb3);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, outS, 0);
+        const sp = prog(src.shade);
+        g.forEach((t, i) => { gl.activeTexture(gl.TEXTURE1 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+        bindLut();
+        setU(sp, { uG0: 1, uG1: 2, uG2: 3, uG3: 4 }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (gl.getError() !== gl.NO_ERROR) return { error: 'erro de GL no desenho' };
+        const cached = read();
+        // compara luminância (tolerância relativa; t e g vão em meia precisão no cache)
+        let bad = 0, sum = 0, n = 0, lumA = 0, lumB = 0, maxD = 0;
+        for (let k = 0; k < W * H; k++) {
+          const a = 0.2126 * full[k * 4] + 0.7152 * full[k * 4 + 1] + 0.0722 * full[k * 4 + 2];
+          const b = 0.2126 * cached[k * 4] + 0.7152 * cached[k * 4 + 1] + 0.0722 * cached[k * 4 + 2];
+          const d = Math.abs(a - b) / (Math.max(a, b) + 0.02);
+          sum += d; n++; lumA += a; lumB += b; maxD = Math.max(maxD, d);
+          if (d > 0.05) bad++;
+        }
+        return { mean: sum / n, badFrac: bad / n, lumA: lumA / n, lumB: lumB / n, maxD };
+      }, { src, Pset: P });
+      assert.ok(!r.error, r.error);
+      const msg = `${JSON.stringify(P)}: luminância média ${r.lumA.toFixed(4)} vs ${r.lumB.toFixed(4)}, diferença média ${(r.mean * 100).toFixed(4)}%, máx ${(r.maxD * 100).toFixed(2)}%, pixels > 5%: ${(r.badFrac * 100).toFixed(2)}%`;
+      console.log('  ' + msg);
+      assert.ok(r.lumA > 0.01 && r.lumB > 0.01, 'imagem vazia — o teste não estaria testando nada: ' + msg);
+      assert.ok(r.mean < 0.01, msg);
+      assert.ok(r.badFrac < 0.02, msg);
+    }
+  } finally { await browser.close(); }
 });

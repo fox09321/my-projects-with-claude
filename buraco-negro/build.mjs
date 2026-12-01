@@ -21,6 +21,7 @@ const read = p => readFileSync(path.join(root, p), 'utf8');
 const SHADERS = {
   vert: 'fullscreen.vert.glsl',
   trace: 'trace.frag.glsl',
+  shade: 'shade.frag.glsl',
   bloomDown: 'bloom_down.frag.glsl',
   bloomUp: 'bloom_up.frag.glsl',
   composite: 'composite.frag.glsl',
@@ -61,8 +62,14 @@ function gitRev() {
   catch (_) { return 'dev'; }
 }
 
+/** Lê um shader resolvendo as diretivas "//@include nome" (arquivo nome.glsl). */
+export function readShader(file) {
+  return read('src/render/shaders/' + file)
+    .replace(/^\/\/@include (\w+)$/gm, (_, name) => read(`src/render/shaders/${name}.glsl`));
+}
+
 function shaderModule() {
-  const obj = Object.fromEntries(Object.entries(SHADERS).map(([k, f]) => [k, read('src/render/shaders/' + f)]));
+  const obj = Object.fromEntries(Object.entries(SHADERS).map(([k, f]) => [k, readShader(f)]));
   return `// Shaders GLSL (gerado a partir de src/render/shaders/*.glsl)\nconst SHADERS = ${JSON.stringify(obj, null, 1)};\n`;
 }
 
@@ -92,9 +99,10 @@ function build() {
   console.log(`build concluído em ${Date.now() - t0} ms`);
 }
 
-build();
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) build();
 
-if (process.argv.includes('--watch')) {
+if (isMain && process.argv.includes('--watch')) {
   let timer = 0;
   console.log('observando src/ …');
   watch(path.join(root, 'src'), { recursive: true }, () => {

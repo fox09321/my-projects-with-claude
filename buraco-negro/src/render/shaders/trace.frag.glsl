@@ -8,7 +8,16 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 
+#ifdef GBUFFER
+// Cache de geodésicas: dois primeiros cruzamentos do disco + céu (ver shade.frag)
+layout(location = 0) out vec4 gb0;   // r₁, φ₁, r₂, φ₂            (RGBA32F)
+layout(location = 1) out vec4 gb1;   // t₁, g₁, cos i₁, ordem₁    (RGBA16F)
+layout(location = 2) out vec4 gb2;   // t₂, g₂, cos i₂, ordem₂    (RGBA16F)
+layout(location = 3) out vec4 gb3;   // céu (rgb) e estado do raio (RGBA16F)
+#else
 out vec4 fragColor;
+#endif
+
 
 // ---- câmera ----
 uniform vec2  uRes;        // resolução do alvo de traçado
@@ -26,42 +35,20 @@ uniform vec3  uCamVel;     // velocidade da câmera relativa ao ZAMO (r̂, θ̂,
 uniform float uPixAng;     // ângulo de um pixel (rad)
 
 // ---- buraco negro e integração ----
-uniform float uSpin;       // a/M com sinal (a < 0: disco retrógrado)
-uniform float uRh;         // horizonte externo r₊
 uniform float uRcap;       // raio de captura numérica (dentro da região de fótons)
 uniform float uREsc;       // raio de escape
 uniform float uEps;        // tolerância do passo (variação máx. de ln r / ângulo por passo)
 uniform int   uMaxSteps;
 
-// ---- disco ----
-uniform float uRisco;
-uniform vec2  uIscoEL;     // E e L específicos no ISCO (gás em queda)
-uniform float uRout;
-uniform int   uProfile;    // 0 = Novikov–Thorne, 1 = lei de potência T ∝ r^(-3/4)
-uniform vec4  uNT0;        // x₀, C₁, C₂, C₃  (fluxo de Page–Thorne)
-uniform vec4  uNT1;        // x₁, x₂, x₃, f_pico
-uniform float uTPeak;      // temperatura de pico (K)
-uniform float uLogYNorm;   // log2 da luminância de um corpo negro a uTPeak (normalização)
-uniform float uTurb;       // intensidade da turbulência
-uniform float uOpacity;
-uniform int   uOctaves;
-uniform float uTime;       // tempo coordenado (em M) — anima o disco
-uniform float uFlowPeriod; // período do mapa de fluxo (rotação diferencial sem enrolar)
-
 // ---- céu, flags e visualização ----
 uniform int   uSky;        // 0 nenhum, 1 estrelas + Via Láctea, 2 grade
 uniform float uSkyBright;
-uniform int   uFlags;      // 1 disco, 2 Doppler, 4 redshift gravitacional, 8 gás em queda, 16 céu relativístico
 uniform int   uView;       // 0 realista, 1 fator g, 2 ordem da imagem, 3 custo (passos)
 
-uniform sampler2D uBB;     // tabela de corpo negro (CIE 1931): rgb com Y=1, a = log2(Y/Y6500)
-uniform vec3  uBBInfo;     // log10 Tmin, log10 Tmax, N
-
-const float PI = 3.14159265358979;
-const float TAU = 6.28318530717959;
+//@include common
 
 // Constantes do raio atual (globais para evitar passar parâmetros a cada derivada)
-float gA, gA2, gB, gKu;
+float gB, gKu;
 
 // -----------------------------------------------------------------------------
 // Equações de movimento no tempo de Mino.  y = (r, u, p_r, w),  q = (φ_suave, t, φ_polar)
@@ -93,142 +80,17 @@ void rk4(inout vec4 y, inout vec3 q, float h, vec4 k1, vec3 l1) {
   q += (h / 6.0) * (l1 + 2.0 * l2 + 2.0 * l3 + l4);
 }
 
-// -----------------------------------------------------------------------------
-// Ruído (hash sem seno, Dave Hoskins) e fBm
-// -----------------------------------------------------------------------------
-float hash11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
-float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float hash13(vec3 p3) { p3 = fract(p3 * .1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }
-vec3 hash33(vec3 p3) {
-  p3 = fract(p3 * vec3(.1031, .1030, .0973));
-  p3 += dot(p3, p3.yxz + 33.33);
-  return fract((p3.xxy + p3.yxx) * p3.zyx);
-}
-
-// Ruído de valor 2D periódico em y (período inteiro) — sem costura em φ = ±π
-float vnoiseP(vec2 x, float period) {
-  vec2 i = floor(x), f = fract(x);
-  vec2 w = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  float y0 = mod(i.y, period), y1 = mod(i.y + 1.0, period);
-  float a = hash12(vec2(i.x, y0)), b = hash12(vec2(i.x + 1.0, y0));
-  float c = hash12(vec2(i.x, y1)), d = hash12(vec2(i.x + 1.0, y1));
-  return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
-}
-float fbmP(vec2 x, float period) {
-  float v = 0.0, amp = 0.5, norm = 0.0;
-  for (int i = 0; i < 7; i++) {
-    if (i >= uOctaves) break;
-    v += amp * vnoiseP(x, period);
-    norm += amp;
-    x = x * 2.0 + vec2(19.17, 0.0);  // y dobra exatamente → periodicidade preservada
-    period *= 2.0;
-    amp *= 0.5;
-  }
-  return v / norm;
-}
-
-float vnoise3(vec3 x) {
-  vec3 i = floor(x), f = fract(x);
-  vec3 w = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), w.x),
-                 mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), w.x), w.y),
-             mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), w.x),
-                 mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), w.x), w.y), w.z);
-}
-float fbm3(vec3 x, int oct) {
-  float v = 0.0, amp = 0.5;
-  for (int i = 0; i < 6; i++) {
-    if (i >= oct) break;
-    v += amp * vnoise3(x);
-    x = x * 2.03 + vec3(7.1, 3.3, 1.7);
-    amp *= 0.5;
-  }
-  return v / (1.0 - 2.0 * amp); // soma das amplitudes usadas = 1 − 0,5ⁿ = 1 − 2·amp
-}
-
-// -----------------------------------------------------------------------------
-// Corpo negro: consulta à tabela CIE (interpolação linear em log T)
-// -----------------------------------------------------------------------------
-vec4 bbLookup(float T) {
-  float lt = log(max(T, 1.0)) * 0.43429448190;
-  float N1 = uBBInfo.z - 1.0;
-  float x = (lt - uBBInfo.x) / (uBBInfo.y - uBBInfo.x) * N1;
-  if (x <= 0.0) return vec4(texelFetch(uBB, ivec2(0, 0), 0).rgb, -200.0);
-  if (x >= N1) {
-    vec4 c = texelFetch(uBB, ivec2(int(N1), 0), 0);
-    c.a += log2(T) - uBBInfo.y * 3.32192809489; // Rayleigh–Jeans: Y ∝ T
-    return c;
-  }
-  int i = int(x);
-  return mix(texelFetch(uBB, ivec2(i, 0), 0), texelFetch(uBB, ivec2(i + 1, 0), 0), x - float(i));
-}
-// Radiância de um corpo negro a T, normalizada para ~1 em T = uTPeak
-vec3 bbRadiance(float T) {
-  vec4 c = bbLookup(T);
-  return c.rgb * exp2(min(c.a - uLogYNorm, 14.0));
-}
-
-// -----------------------------------------------------------------------------
-// Disco de acreção
-// -----------------------------------------------------------------------------
-
-// Fluxo de Novikov–Thorne normalizado pelo pico (forma fechada de Page & Thorne)
-float ntFlux(float r) {
-  float x = sqrt(r), x0 = uNT0.x;
-  float B = x - x0 - 1.5 * gA * log(x / x0);
-  B -= uNT0.y * log(max((x - uNT1.x) / (x0 - uNT1.x), 1e-30));
-  if (uNT0.z != 0.0) B -= uNT0.z * log(max((x - uNT1.y) / (x0 - uNT1.y), 1e-30));
-  B -= uNT0.w * log(max((x - uNT1.z) / (x0 - uNT1.z), 1e-30));
-  return max(B, 0.0) / (x * x * x * x * (x * x * x - 3.0 * x + 2.0 * gA)) / uNT1.w;
-}
-
-// Novikov–Thorne: T ∝ F^{1/4}.  Artístico: cor mais quente por fora, T ∝ r^{-1/2}.
-float diskTemperature(float r) {
-  if (uProfile == 0) return uTPeak * pow(ntFlux(r), 0.25);
-  return uTPeak * pow(r / uRisco, -0.5);
-}
-
-// Padrão turbulento em coordenadas do gás (ln r, φ comóvel): filamentos alongados em φ
-float diskPattern(float lr, float ph, float seed) {
-  float v = ph / TAU;
-  float sh = hash11(seed) * 61.0;
-  float big = fbmP(vec2(lr * 2.6 + sh, v * 4.0), 4.0);
-  float fine = fbmP(vec2(lr * 15.0 + sh * 1.7, v * 7.0), 7.0);
-  return mix(big, fine, 0.62);
-}
-
-// Mapa de fluxo com duas fases defasadas: o padrão gira com Ω(r) (rotação diferencial)
-// mas é renovado periodicamente, evitando que se enrole indefinidamente.
-float diskTexture(float r, float ph, float t, float Om) {
-  float lr = log(r);
-  float c = t / uFlowPeriod;
-  float p0 = fract(c), p1 = fract(c + 0.5);
-  float w0 = 1.0 - abs(2.0 * p0 - 1.0), w1 = 1.0 - w0;
-  float n0 = diskPattern(lr, ph - Om * p0 * uFlowPeriod, floor(c));
-  float n1 = diskPattern(lr, ph - Om * p1 * uFlowPeriod, floor(c + 0.5) + 0.5);
-  float n = w0 * n0 + w1 * n1;
-  n = 0.5 + (n - 0.5) / sqrt(w0 * w0 + w1 * w1); // preserva o contraste durante a mistura
-  return clamp(n, 0.0, 1.0);
-}
-
-// Resultado do sombreamento do disco (para os modos de diagnóstico)
-float gFirst = -1.0;
-float orderFirst = -1.0;
-
-void shadeDisk(float r, float ph, float t, float pr, float w, float Ecam, float EF, float order,
-               inout vec3 acc, inout float trans) {
+// Geometria de um cruzamento do disco (independe do tempo): fator g e cos i.
+// E_em = −p·u_gás (p_t = −1, p_φ = b); o ZAMO no ponto de emissão separa o redshift
+// gravitacional (g_grav) do Doppler (g_full/g_grav) para os interruptores da interface.
+void diskGeometry(float r, float pr, float w, float Ecam, float EF, out float g, out float cosi) {
   float a = gA, a2 = gA2, r2 = r * r;
   float D = r2 - 2.0 * r + a2;
-  bool plunge = r < uRisco;
-  if (plunge && (uFlags & 8) == 0) return;
-
-  // --- energia do fóton medida pelo gás: E_em = −p·u (p_t = −1, p_φ = b) ---
-  float Eem, Om;
-  if (!plunge) {
+  float Eem;
+  if (r >= uRisco) {
     float sr = sqrt(r), r15 = r * sr;
-    Om = 1.0 / (r15 + a);
     float ut = (r15 + a) / sqrt(r15 * (r15 - 3.0 * sr + 2.0 * a));
-    Eem = ut * (1.0 - Om * gB);
+    Eem = ut * (1.0 - gB / (r15 + a));
   } else {
     float E = uIscoEL.x, L = uIscoEL.y;
     float ut = ((r2 + a2 + 2.0 * a2 / r) * E - (2.0 * a / r) * L) / D;
@@ -237,41 +99,26 @@ void shadeDisk(float r, float ph, float t, float pr, float w, float Ecam, float 
     float R = X * X - D * (r2 + (L - a * E) * (L - a * E));
     float ur = -sqrt(max(R, 0.0)) / r2;
     Eem = ut - pr * ur - gB * uph;
-    Om = uph / ut;
   }
-  // ZAMO no ponto de emissão (equador) — separa o redshift gravitacional do Doppler
   float A = (r2 + a2) * (r2 + a2) - a2 * D;
   float alphaE = r * sqrt(max(D, 1e-9) / A);
   float EzE = (1.0 - (2.0 * a * r / A) * gB) / alphaE;
   float gFull = Ecam / Eem;
   float gGrav = EF / EzE;
-  float g = ((uFlags & 2) != 0 ? gFull / gGrav : 1.0) * ((uFlags & 4) != 0 ? gGrav : 1.0);
+  g = ((uFlags & 2) != 0 ? gFull / gGrav : 1.0) * ((uFlags & 4) != 0 ? gGrav : 1.0);
+  cosi = abs(w) / (r * EzE);   // |n_θ̂| no ZAMO local (aprox. sem o boost do gás)
+}
 
-  // --- temperatura e densidade ---
-  float T = plunge ? diskTemperature(uRisco * 1.03) * sqrt(r / uRisco) : diskTemperature(r);
-  // borda externa difusa: a densidade (e a opacidade) cai ao longo dos 45% externos do disco
-  float dens = smoothstep(uRout, uRout * 0.55, r);
-  if (plunge) dens *= 0.7 * pow(smoothstep(uRh, uRisco, r), 1.5);
-  else if (uProfile == 1) dens *= smoothstep(uRisco * 0.995, uRisco * 1.04, r);
+float gFirst = -1.0;
+float orderFirst = -1.0;
 
-  float tex = diskTexture(r, ph, uTime + t, Om);
-  float clump = mix(1.0, 0.12 + 1.75 * tex * tex, uTurb);
-
-  // Profundidade óptica ao longo da linha de visada inclinada: τ ∝ 1/|cos i|
-  float cosi = abs(w) / (r * EzE);
-  float tau = uOpacity * 7.0 * dens * mix(1.0, 0.25 + 1.5 * tex, uTurb) / max(cosi, 0.06);
-  float alpha = 1.0 - exp(-tau);
-
-  vec3 I;
-  if (uProfile == 0) {
-    I = bbRadiance(g * T);                       // físico: espectro de corpo negro a g·T
-  } else {
-    // artístico: cromaticidade de corpo negro, brilho com queda suave (∝ r^-1,5) e
-    // beaming bolométrico g⁴ quando o Doppler está ligado
-    float rr = plunge ? 1.0 : r / uRisco;
-    I = bbLookup(g * T).rgb * pow(rr, -1.5) * g * g * g * g * 1.4;
-  }
-  I *= clump;
+void shadeDisk(float r, float ph, float t, float pr, float w, float Ecam, float EF, float order,
+               inout vec3 acc, inout float trans) {
+  if (r < uRisco && (uFlags & 8) == 0) return;
+  float g, cosi;
+  diskGeometry(r, pr, w, Ecam, EF, g, cosi);
+  vec3 I; float alpha;
+  diskEmission(r, ph, t, g, cosi, I, alpha);
   if (alpha > 0.02 && gFirst < 0.0) { gFirst = g; orderFirst = order; }
   acc += trans * alpha * I;
   trans *= 1.0 - alpha;
@@ -447,6 +294,11 @@ void main() {
   int steps = 0;
   float crossings = 0.0;
   bool diskOn = (uFlags & 1) != 0;
+#ifdef GBUFFER
+  vec4 hitA = vec4(0.0), hitB = vec4(0.0);   // (r, φ, t, g) dos dois primeiros cruzamentos
+  vec2 extA = vec2(0.0), extB = vec2(0.0);   // (cos i, ordem)
+  int nHits = 0;
+#endif
 
   for (int i = 0; i < 4096; i++) {
     if (i >= uMaxSteps) break;
@@ -476,8 +328,20 @@ void main() {
           if (abs(dl) < abs(h)) { vec4 kh; vec3 lh; derivs(yh, kh, lh); rk4(yh, qh, dl, kh, lh); }
         }
         if (yh.x < uRout && yh.x > uRh) {
+#ifdef GBUFFER
+          if (yh.x >= uRisco || (uFlags & 8) != 0) {
+            float g, cosi;
+            diskGeometry(yh.x, yh.z, yh.w, Ecam, EF, g, cosi);
+            vec4 hit = vec4(yh.x, qh.x + qh.z, qh.y, g);
+            if (nHits == 0) { hitA = hit; extA = vec2(cosi, crossings); }
+            else { hitB = hit; extB = vec2(cosi, crossings); }
+            nHits++;
+            if (nHits == 2) { status = 3; break; }
+          }
+#else
           shadeDisk(yh.x, qh.x + qh.z, qh.y, yh.z, yh.w, Ecam, EF, crossings, acc, trans);
           if (trans < 0.004) { status = 3; break; }
+#endif
         }
       }
       crossings += 1.0;
@@ -497,7 +361,7 @@ void main() {
                                 kf.x * ss * sp + y.x * dsd * sp + y.x * ss * cp * dphiF,
                                 kf.x * uu + y.x * kf.y));
   vec3 ddx = dFdx(skyDir), ddy = dFdy(skyDir);
-#ifdef DEBUG_OUTPUT
+#if defined(DEBUG_OUTPUT) && !defined(GBUFFER)
   // Usado pelo teste GPU × CPU (tests/gpu-vs-cpu.test.mjs): direção no céu + estado do raio
   fragColor = vec4(skyDir, float(status) + float(steps) / 100000.0);
   return;
@@ -510,6 +374,13 @@ void main() {
   if (uSky == 1) sky = skyStars(skyDir, gs);
   else if (uSky == 2) sky = skyGrid(skyDir, ddx, ddy);
 
+#ifdef GBUFFER
+  gb0 = vec4(hitA.x, hitA.y, hitB.x, hitB.y);
+  gb1 = vec4(hitA.z, hitA.w, extA);
+  gb2 = vec4(hitB.z, hitB.w, extB);
+  gb3 = vec4(status == 2 ? clamp(sky, 0.0, 30000.0) : vec3(0.0), float(status));
+  return;
+#else
   vec3 col = acc + (status == 2 ? trans * sky : vec3(0.0));
 
   if (uView == 1) {
@@ -540,4 +411,5 @@ void main() {
   else col = pow(col, vec3(1.0 / 2.2));
 #endif
   fragColor = vec4(col, 1.0);
+#endif
 }

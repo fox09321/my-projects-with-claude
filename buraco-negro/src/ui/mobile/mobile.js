@@ -143,7 +143,13 @@
   // Arrastar a alça para baixo fecha a folha
   (function dragToClose() {
     let y0 = null, dy = 0;
-    const start = e => { if (landscape()) return; y0 = e.clientY; dy = 0; sheet.classList.add('dragging'); e.currentTarget.setPointerCapture(e.pointerId); };
+    const start = e => {
+      // não captura toques que começam num botão (senão o clique do ✕ seria roubado)
+      if (landscape() || e.target.closest('button')) return;
+      y0 = e.clientY; dy = 0;
+      sheet.classList.add('dragging');
+      e.currentTarget.setPointerCapture(e.pointerId);
+    };
     const move = e => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); sheet.style.transform = `translateY(${dy}px)`; };
     const end = () => {
       if (y0 === null) return;

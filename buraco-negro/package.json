@@ -8,7 +8,7 @@
     "watch": "node build.mjs --watch",
     "test": "node --test tests/physics.test.mjs",
     "test:gpu": "node --test tests/gpu-vs-cpu.test.mjs tests/browser.test.mjs",
-    "test:all": "node --test tests/"
+    "test:all": "node --test \"tests/*.test.mjs\""
   },
   "engines": { "node": ">=18" },
   "devDependencies": {},

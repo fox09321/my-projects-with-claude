@@ -14,6 +14,32 @@ uniform int   uTonemap;    // 0 AgX, 1 ACES, 2 Reinhard, 3 linear (clip)
 uniform int   uDiag;       // 1 = modo diagnóstico: mostra as cores sem processamento
 uniform int   uHasBloom;
 uniform float uFrame;
+uniform vec2  uSrcSize;    // resolução da imagem traçada
+uniform int   uBicubic;    // 1 = ampliar com Catmull-Rom (imagem traçada menor que a tela)
+
+// Catmull-Rom com 9 leituras bilineares (M. Pettineo): amplia quadros de resolução reduzida
+// com muito mais nitidez que o bilinear. Pode ter leve "ringing": cortamos negativos.
+vec3 sampleCatmullRom(sampler2D tex, vec2 uv, vec2 size) {
+  vec2 sp = uv * size;
+  vec2 t1 = floor(sp - 0.5) + 0.5;
+  vec2 f = sp - t1;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+  vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  vec2 w3 = f * f * (-0.5 + 0.5 * f);
+  vec2 w12 = w1 + w2;
+  vec2 t0 = (t1 - 1.0) / size, t3 = (t1 + 2.0) / size, t12 = (t1 + w2 / w12) / size;
+  vec3 r = texture(tex, vec2(t0.x, t0.y)).rgb * w0.x * w0.y
+         + texture(tex, vec2(t12.x, t0.y)).rgb * w12.x * w0.y
+         + texture(tex, vec2(t3.x, t0.y)).rgb * w3.x * w0.y
+         + texture(tex, vec2(t0.x, t12.y)).rgb * w0.x * w12.y
+         + texture(tex, vec2(t12.x, t12.y)).rgb * w12.x * w12.y
+         + texture(tex, vec2(t3.x, t12.y)).rgb * w3.x * w12.y
+         + texture(tex, vec2(t0.x, t3.y)).rgb * w0.x * w3.y
+         + texture(tex, vec2(t12.x, t3.y)).rgb * w12.x * w3.y
+         + texture(tex, vec2(t3.x, t3.y)).rgb * w3.x * w3.y;
+  return max(r, 0.0);
+}
 
 // --- AgX (Troy Sobotka), aproximação polinomial de Benjamin Wrensch ---
 vec3 agxContrast(vec3 x) {
@@ -49,7 +75,7 @@ vec3 srgbEncode(vec3 c) {
 float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 
 void main() {
-  vec3 c = texture(uScene, vUv).rgb;
+  vec3 c = uBicubic == 1 ? sampleCatmullRom(uScene, vUv, uSrcSize) : texture(uScene, vUv).rgb;
   if (uDiag == 1) {
     o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
     return;

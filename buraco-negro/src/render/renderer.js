@@ -13,10 +13,18 @@
  *  • Ao terminar as N amostras, não faz mais nada (economia de bateria).
  *  • Mudanças só de pós-processamento (exposição, bloom, tone mapping) apenas recompõem a
  *    imagem já acumulada, sem refazer o traçado.
+ *  • CACHE DE GEODÉSICAS: com a câmera parada as geodésicas não mudam com o tempo. Um traçado
+ *    (variante GBUFFER, 4 alvos MRT) grava por pixel os dois primeiros cruzamentos do disco
+ *    (r, φ, atraso da luz, g, cos i) e a cor do céu; a cada quadro da animação — ou ao mexer
+ *    só em parâmetros de emissão (temperatura, turbulência…) — um passe leve (shade.frag)
+ *    recalcula apenas a emissão do disco, em resolução cheia.
  *
  * Depende de SHADERS (gerado pelo build a partir de src/render/shaders/*.glsl) e de
  * BlackbodyColor (src/physics/color.js).
  */
+// Uniformes que só afetam a emissão do disco: mudá-los não invalida o cache de geodésicas
+const SHADE_ONLY_UNIFORMS = new Set(['uTime', 'uTPeak', 'uLogYNorm', 'uTurb', 'uOpacity', 'uProfile', 'uOctaves']);
+
 class BlackHoleRenderer {
   constructor(canvas, options = {}) {
     this.canvas = canvas;
@@ -36,9 +44,12 @@ class BlackHoleRenderer {
     this.trace = {};           // uniformes do traçado
     this.post = { exposure: 0, bloom: 0.12, vignette: 0.35, saturation: 1, tonemap: 0, diag: 0 };
     this.interScale = Math.min(0.6, this.cfg.interMax);
-    this.dirty = true;
+    this.dirty = true;          // geometria mudou: refaz o traçado
+    this.shadeDirty = false;    // só a emissão do disco mudou: o cache serve
     this.needComposite = true;
     this.lastChange = 0;
+    this.lastGeom = 0;
+    this.cacheTilesPerFrame = 1;
     this.frameNo = 0;
     this.lastKind = null;
     this.lastTime = null;
@@ -72,8 +83,10 @@ class BlackHoleRenderer {
   // ---------------------------------------------------------------------------
   async init() {
     const gl = this.gl;
-    this.extFloat = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
+    this.extFloat32 = gl.getExtension('EXT_color_buffer_float');
+    this.extFloat = this.extFloat32 || gl.getExtension('EXT_color_buffer_half_float');
     this.direct = !this.extFloat; // sem alvos HDR: traça direto na tela (modo de compatibilidade)
+    this.canCache = !!this.extFloat32 && this.cfg.cache !== false; // o cache precisa de RGBA32F
     this.extPar = gl.getExtension('KHR_parallel_shader_compile');
 
     const gpu = gl.getExtension('WEBGL_debug_renderer_info');
@@ -90,6 +103,10 @@ class BlackHoleRenderer {
 
     const traceSrc = this.direct ? SHADERS.trace.replace('#version 300 es', '#version 300 es\n#define DIRECT 1') : SHADERS.trace;
     const progs = { trace: this._program(SHADERS.vert, traceSrc) };
+    if (this.canCache) {
+      progs.gbuf = this._program(SHADERS.vert, SHADERS.trace.replace('#version 300 es', '#version 300 es\n#define GBUFFER 1'));
+      progs.shade = this._program(SHADERS.vert, SHADERS.shade);
+    }
     if (!this.direct) {
       progs.down = this._program(SHADERS.vert, SHADERS.bloomDown);
       progs.up = this._program(SHADERS.vert, SHADERS.bloomUp);
@@ -100,7 +117,9 @@ class BlackHoleRenderer {
     for (const [k, v] of Object.entries(progs)) this.progs[k] = this._introspect(v.p);
 
     this._createLUT();
-    this.targets = { inter: null, refine: null };
+    this.targets = { inter: null, refine: null, shade: null };
+    this.cache = { fbo: null, tex: [], w: 0, h: 0, tile: 0, complete: false };
+    this.lastSrc = null;
     this.bloomChain = [];
     this.refine = { samples: 0, tile: 0, tilesX: 0, tilesY: 0 };
     this.ready = true;
@@ -175,6 +194,40 @@ class BlackHoleRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
 
+  _texture(w, h, f32 = false) {
+    const gl = this.gl;
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (f32) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    const filt = f32 ? gl.NEAREST : gl.LINEAR;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  /** Cache de geodésicas: 1 alvo RGBA32F (r, φ) + 3 RGBA16F, desenhados juntos via MRT. */
+  _ensureCache(w, h) {
+    const gl = this.gl, c = this.cache;
+    if (c.fbo && c.w === w && c.h === h) return c;
+    c.tex.forEach(t => gl.deleteTexture(t));
+    if (c.fbo) gl.deleteFramebuffer(c.fbo);
+    c.tex = [this._texture(w, h, true), this._texture(w, h), this._texture(w, h), this._texture(w, h)];
+    c.fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, c.fbo);
+    c.tex.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      this.canCache = false; // driver sem MRT com esses formatos: segue sem cache
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return null;
+    }
+    Object.assign(c, { w, h, tile: 0, complete: false });
+    return c;
+  }
+
   _target(w, h) {
     const gl = this.gl;
     const tex = gl.createTexture();
@@ -239,15 +292,18 @@ class BlackHoleRenderer {
 
   /** Atualiza uniformes do traçado; só invalida a acumulação se algo de fato mudou. */
   setTrace(u) {
-    let changed = false;
+    let geom = false, shade = false;
     for (const k in u) {
       const a = u[k], b = this.trace[k];
+      let ch = false;
       if (Array.isArray(a)) {
-        if (!Array.isArray(b) || a.length !== b.length || a.some((x, i) => x !== b[i])) { changed = true; this.trace[k] = a.slice(); }
-      } else if (a !== b) { changed = true; this.trace[k] = a; }
+        if (!Array.isArray(b) || a.length !== b.length || a.some((x, i) => x !== b[i])) { ch = true; this.trace[k] = a.slice(); }
+      } else if (a !== b) { ch = true; this.trace[k] = a; }
+      if (ch) { if (SHADE_ONLY_UNIFORMS.has(k)) shade = true; else geom = true; }
     }
-    if (changed) this.dirty = true;
-    return changed;
+    if (geom) { this.dirty = true; if (this.cache) this.cache.complete = false, this.cache.tile = 0; }
+    else if (shade) this.shadeDirty = true;
+    return geom || shade;
   }
 
   setPost(p) {
@@ -263,7 +319,7 @@ class BlackHoleRenderer {
   /** Há trabalho pendente (para o laço de animação decidir se continua). */
   busy() {
     if (!this.ready || this.lost) return false;
-    if (this.dirty) return true;
+    if (this.dirty || this.shadeDirty) return true;
     if (this.direct) return false;
     return this.needComposite || this.refine.samples < this.cfg.targetSamples;
   }
@@ -272,21 +328,39 @@ class BlackHoleRenderer {
    * Executa o trabalho de um quadro. `animating` força o modo interativo (o disco gira ou a
    * câmera orbita sozinha). Devolve true se algo foi desenhado.
    */
-  frame(now, animating = false) {
+  frame(now) {
     if (!this.ready || this.lost) return false;
-    const gl = this.gl;
     const dt = this.lastTime === null ? null : now - this.lastTime;
     this.lastTime = now;
     if (dt !== null && dt < 1000) this._learn(dt);
     this.frameNo++;
 
-    if (this.dirty || animating) {
-      if (this.dirty) this.lastChange = now;
-      this.dirty = false;
-      this.refine.samples = 0;
-      this.refine.tile = 0;
+    if (this.dirty) {
+      // Geometria mudou (câmera, spin…): traçado completo em resolução interativa
+      this.lastChange = this.lastGeom = now;
+      this.dirty = this.shadeDirty = false;
+      this.refine.samples = this.refine.tile = 0;
       this._renderInteractive();
       this.lastKind = 'inter';
+      return true;
+    }
+
+    if (this.shadeDirty) {
+      // Só a emissão do disco mudou (animação, temperatura…): usa o cache se estiver pronto
+      this.shadeDirty = false;
+      this.lastChange = now;
+      this.refine.samples = this.refine.tile = 0;
+      const useCache = this.canCache && !this.direct && (this.trace.uView | 0) === 0;
+      if (useCache && this.cache.complete) {
+        this._renderShade();
+        this.lastKind = 'shade';
+        return true;
+      }
+      // Enquanto o cache não fica pronto, continua no modo interativo e o constrói aos poucos
+      let mixed = false;
+      if (useCache && now - this.lastGeom > this.cfg.idleDelay) { this._buildCacheTiles(); mixed = true; }
+      if (this.cache.complete) this._renderShade(); else this._renderInteractive();
+      this.lastKind = mixed ? 'cache' : 'inter';
       return true;
     }
 
@@ -297,7 +371,7 @@ class BlackHoleRenderer {
     }
 
     if (this.needComposite && !this.direct) {
-      this._composite(this._displaySource());
+      this._composite(this.lastSrc || this._displaySource());
       this.lastKind = 'comp';
       return true;
     }
@@ -311,7 +385,7 @@ class BlackHoleRenderer {
 
   /** Captura a imagem atual (PNG). */
   capture() {
-    if (!this.direct) this._composite(this._displaySource());
+    if (!this.direct) this._composite(this.lastSrc || this._displaySource());
     return new Promise(res => this.canvas.toBlob(res, 'image/png'));
   }
 
@@ -328,6 +402,9 @@ class BlackHoleRenderer {
       else if (this.emaInter < t * 0.75) s *= 1.08;
       s = Math.min(Math.max(s, this.cfg.interMin), this.cfg.interMax);
       if (Math.abs(s / this.interScale - 1) > 0.04) this.interScale = s;
+    } else if (this.lastKind === 'cache') {
+      if (dt > this.cfg.targetMs * 1.6) this.cacheTilesPerFrame = Math.max(1, Math.floor(this.cacheTilesPerFrame * 0.6));
+      else if (dt < this.cfg.targetMs) this.cacheTilesPerFrame = Math.min(this.cacheTilesPerFrame + 1, 64);
     } else if (this.lastKind === 'refine') {
       if (dt > this.cfg.refineBudgetMs * 1.3) this.tilesPerFrame = Math.max(1, Math.floor(this.tilesPerFrame * 0.6));
       else if (dt < this.cfg.refineBudgetMs * 0.6) this.tilesPerFrame = Math.min(this.tilesPerFrame + 1, 64);
@@ -337,8 +414,7 @@ class BlackHoleRenderer {
   // ---------------------------------------------------------------------------
   // Passes
   // ---------------------------------------------------------------------------
-  _traceUniforms(w, h, jitter) {
-    const pr = this.progs.trace;
+  _traceUniforms(w, h, jitter, pr = this.progs.trace) {
     const gl = this.gl;
     gl.useProgram(pr.p);
     for (const k in this.trace) this._set(pr, k, this.trace[k]);
@@ -378,6 +454,59 @@ class BlackHoleRenderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this._composite(t);
     Object.assign(this.stats, { mode: 'interativo', w, h, samples: 1, target: this.cfg.targetSamples });
+  }
+
+  /** Tamanho do cache: resolução de refinamento, limitada a 1 pixel por pixel CSS (memória). */
+  _cacheSize() {
+    const s = Math.min(this.cfg.refineScale, 1.0);
+    return [Math.max(8, Math.round(this._cssW * s)), Math.max(8, Math.round(this._cssH * s))];
+  }
+
+  _buildCacheTiles() {
+    const gl = this.gl;
+    const [w, h] = this._cacheSize();
+    const c = this._ensureCache(w, h);
+    if (!c || c.complete) return;
+    const T = this.cfg.tile;
+    const tx = Math.ceil(w / T), total = tx * Math.ceil(h / T);
+    gl.bindVertexArray(this.vao);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, c.fbo);
+    gl.viewport(0, 0, w, h);
+    gl.disable(gl.BLEND);
+    this._traceUniforms(w, h, [0, 0], this.progs.gbuf);
+    gl.enable(gl.SCISSOR_TEST);
+    for (let k = 0; k < this.cacheTilesPerFrame && c.tile < total; k++, c.tile++) {
+      gl.scissor((c.tile % tx) * T, Math.floor(c.tile / tx) * T, T, T);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.disable(gl.SCISSOR_TEST);
+    if (c.tile >= total) c.complete = true;
+    this.stats.cacheProgress = c.tile / total;
+  }
+
+  _renderShade() {
+    const gl = this.gl, c = this.cache;
+    const t = this._ensureTarget('shade', c.w, c.h);
+    gl.bindVertexArray(this.vao);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+    gl.viewport(0, 0, c.w, c.h);
+    gl.disable(gl.BLEND);
+    const pr = this.progs.shade;
+    gl.useProgram(pr.p);
+    for (const k in this.trace) this._set(pr, k, this.trace[k]);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.lut);
+    this._set(pr, 'uBB', 0);
+    this._set(pr, 'uBBInfo', this.lutInfo);
+    c.tex.forEach((tex, i) => {
+      gl.activeTexture(gl.TEXTURE1 + i);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      this._set(pr, 'uG' + i, 1 + i);
+    });
+    gl.activeTexture(gl.TEXTURE0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this._composite(t);
+    Object.assign(this.stats, { mode: 'animação', w: c.w, h: c.h, samples: 1, target: this.cfg.targetSamples });
   }
 
   _halton(i, b) {
@@ -488,6 +617,7 @@ class BlackHoleRenderer {
 
   _composite(src) {
     if (!src || this.direct) return;
+    this.lastSrc = src;
     const gl = this.gl;
     gl.bindVertexArray(this.vao);
     const bloom = this.post.diag ? null : this._bloom(src);
@@ -512,6 +642,8 @@ class BlackHoleRenderer {
     this._set(c, 'uTonemap', p.tonemap);
     this._set(c, 'uDiag', p.diag ? 1 : 0);
     this._set(c, 'uFrame', this.frameNo);
+    this._set(c, 'uSrcSize', [src.w, src.h]);
+    this._set(c, 'uBicubic', src.w < this.canvas.width * 0.9 ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.needComposite = false;
   }
