@@ -13,7 +13,8 @@ Novikov–Thorne e redshift relativístico, em WebGL2.
 - **[Buraco Negro Mobile.html](Buraco%20Negro%20Mobile.html)**: versão para celular
 - **[Documentação, física e arquitetura](buraco-negro/README.md)**, com fontes em `buraco-negro/src`
 
-Os dois arquivos `.html` são autocontidos: basta abrir no navegador.
+Os dois arquivos `.html` são autocontidos: basta abrir no navegador. Publicando o repositório
+no **GitHub Pages**, a página inicial (`index.html`) leva à versão certa para cada aparelho.
 
 ## Outros
 
