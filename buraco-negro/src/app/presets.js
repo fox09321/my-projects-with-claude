@@ -37,7 +37,7 @@ const PRESETS = [
   },
   {
     id: 'mergulho', label: 'Órbita rasante', desc: 'Câmera a 7 M em órbita circular (≈ 0,45c): aberração relativística extrema, o céu se comprime para frente.',
-    values: { spin: 0.9, elev: 6, dist: 7, fov: 95, camVel: 0.45, rOut: 30, exposure: -0.5 },
+    values: { spin: 0.9, elev: 6, dist: 7, fov: 95, camVel: 'kepler', rOut: 30, exposure: -0.5 },
   },
   {
     id: 'redshift', label: 'Mapa de redshift', desc: 'Cores falsas do fator g = ν_obs/ν_em: azul é blueshift (gás se aproximando), vermelho é redshift.',

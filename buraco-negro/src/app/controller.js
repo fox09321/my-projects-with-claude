@@ -44,7 +44,10 @@ class BlackHoleApp {
       maxDpr: this.platform === 'mobile' ? 2 : 2,
       targetMs: this.platform === 'mobile' ? 34 : 24,
       refineBudgetMs: this.platform === 'mobile' ? 45 : 40,
+      cacheMaxPx: this.platform === 'mobile' ? 0.8e6 : 2.2e6,
+      maxRefinePx: this.platform === 'mobile' ? 2.5e6 : 8.3e6,
       onStatus: msg => this._emit('status', msg),
+      onSlow: () => this._degradeQuality(),
     });
     this._applyQuality();
     const t0 = performance.now();
@@ -80,12 +83,23 @@ class BlackHoleApp {
     this.wake();
   }
 
+  /** Aparelho lento mesmo na resolução mínima: desce um nível de qualidade (uma vez por nível). */
+  _degradeQuality() {
+    const order = ['low', 'medium', 'high', 'ultra'];
+    const i = order.indexOf(this.P.quality);
+    if (i <= 0 || this.autoDegraded === this.P.quality) return;
+    this.autoDegraded = order[i - 1];
+    this.set('quality', order[i - 1]);
+    this._emit('toast', 'Qualidade reduzida automaticamente para manter a fluidez');
+  }
+
   _applyQuality() {
     const q = QUALITY[this.P.quality] || QUALITY.high;
     const mobile = this.platform === 'mobile';
     this.renderer.setQuality({
       interMax: mobile ? Math.min(q.interMax, 0.7) : q.interMax,
-      refineScale: Math.min(q.refineScale, Math.max(1, window.devicePixelRatio || 1)) * (mobile ? 0.85 : 1),
+      // no celular o refinamento vai um pouco acima de 1 pixel CSS (telas retina), limitado pelo DPR
+      refineScale: Math.min(q.refineScale * (mobile ? 1.15 : 1), Math.max(1, window.devicePixelRatio || 1)),
       targetSamples: q.targetSamples,
       tile: mobile ? Math.min(q.tile, 128) : q.tile,
     });
@@ -172,11 +186,13 @@ class BlackHoleApp {
   // Estado na URL (#spin=0.9&elev=8…) — permite compartilhar uma vista exata
   // ---------------------------------------------------------------------------
   _serialize() {
+    // Compara com o padrão do ESQUEMA (não o da plataforma): um link copiado no celular abre
+    // igual no computador, mesmo com padrões diferentes de FOV/distância em cada versão.
     const parts = [];
     for (const p of PARAMS) {
       if (!('def' in p)) continue;
       const v = this.P[p.id];
-      if (v === this.defaults[p.id]) continue;
+      if (v === p.def) continue;
       let s;
       if (p.type === 'range') s = p.log ? Number(v.toPrecision(4)) : Number(v.toFixed(Math.max(0, -Math.floor(Math.log10(p.step)))));
       else if (p.type === 'check') s = v ? 1 : 0;

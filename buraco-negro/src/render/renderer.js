@@ -39,8 +39,12 @@ class BlackHoleRenderer {
       tile: 192,              // tamanho do bloco de refinamento (px)
       idleDelay: 140,         // ms sem mudanças antes de começar a refinar
       bloomLevels: 7,
+      maxRefinePx: 8.3e6,     // teto de pixels do refinamento (memória em monitores 4K)
+      cacheMaxPx: 2.2e6,      // teto de pixels do cache de geodésicas (40 bytes/pixel)
     }, options);
     this.onStatus = options.onStatus || (() => {});
+    this.onSlow = options.onSlow || (() => {});
+    this.slowFrames = 0;
     this.trace = {};           // uniformes do traçado
     this.post = { exposure: 0, bloom: 0.12, vignette: 0.35, saturation: 1, tonemap: 0, diag: 0 };
     this.interScale = Math.min(0.6, this.cfg.interMax);
@@ -402,6 +406,10 @@ class BlackHoleRenderer {
       else if (this.emaInter < t * 0.75) s *= 1.08;
       s = Math.min(Math.max(s, this.cfg.interMin), this.cfg.interMax);
       if (Math.abs(s / this.interScale - 1) > 0.04) this.interScale = s;
+      // Já na resolução mínima e ainda lento: avisa o app para baixar a qualidade
+      if (this.interScale <= this.cfg.interMin * 1.05 && this.emaInter > t * 1.8) {
+        if (++this.slowFrames > 24) { this.slowFrames = -90; this.onSlow(this.emaInter); }
+      } else if (this.slowFrames > 0) this.slowFrames = 0;
     } else if (this.lastKind === 'cache') {
       if (dt > this.cfg.targetMs * 1.6) this.cacheTilesPerFrame = Math.max(1, Math.floor(this.cacheTilesPerFrame * 0.6));
       else if (dt < this.cfg.targetMs) this.cacheTilesPerFrame = Math.min(this.cacheTilesPerFrame + 1, 64);
@@ -456,9 +464,14 @@ class BlackHoleRenderer {
     Object.assign(this.stats, { mode: 'interativo', w, h, samples: 1, target: this.cfg.targetSamples });
   }
 
-  /** Tamanho do cache: resolução de refinamento, limitada a 1 pixel por pixel CSS (memória). */
+  /** Escala limitada para que a área (pixels CSS × escala²) não passe de maxPx. */
+  _capScale(s, maxPx) {
+    return Math.min(s, Math.sqrt(maxPx / Math.max(this._cssW * this._cssH, 1)));
+  }
+
+  /** Tamanho do cache: resolução de refinamento, ≤ 1 pixel por pixel CSS e ≤ cacheMaxPx. */
   _cacheSize() {
-    const s = Math.min(this.cfg.refineScale, 1.0);
+    const s = this._capScale(Math.min(this.cfg.refineScale, 1.0), this.cfg.cacheMaxPx);
     return [Math.max(8, Math.round(this._cssW * s)), Math.max(8, Math.round(this._cssH * s))];
   }
 
@@ -517,7 +530,7 @@ class BlackHoleRenderer {
 
   _renderRefineTiles() {
     const gl = this.gl;
-    const s = this.cfg.refineScale;
+    const s = this._capScale(this.cfg.refineScale, this.cfg.maxRefinePx);
     const w = Math.max(8, Math.round(this._cssW * s)), h = Math.max(8, Math.round(this._cssH * s));
     const R = this.refine;
     const t = this._ensureTarget('refine', w, h);
