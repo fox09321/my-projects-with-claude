@@ -183,3 +183,27 @@ test('perda e recuperação do contexto WebGL (comum no celular) voltam a render
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+test('mobile: modo giroscópio orbita a câmera ao inclinar o aparelho', { skip }, async () => {
+  const browser = await playwright.chromium.launch();
+  try {
+    const { page, errors, ctx } = await open(browser, 'Buraco Negro Mobile.html', 'animate=0', { ...playwright.devices['iPhone 13'] });
+    // como no iOS, o navegador pede permissão aos sensores (o usuário concede)
+    await ctx.grantPermissions(['accelerometer', 'gyroscope']);
+    const before = await page.evaluate(() => ({ az: window.blackHoleApp.get('azim'), el: window.blackHoleApp.get('elev') }));
+    await page.tap('#btn-gyro');
+    await page.waitForFunction(() => document.querySelector('#btn-gyro').getAttribute('aria-pressed') === 'true');
+    // eventos sintéticos: primeiro calibra (posição de referência), depois inclina
+    const send = (beta, gamma) => page.evaluate(([b, g]) =>
+      window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: b, gamma: g })), [beta, gamma]);
+    await send(40, 0);
+    for (let k = 1; k <= 12; k++) await send(40 + k, 1.5 * k); // inclina para frente e para a direita
+    const after = await page.evaluate(() => ({ az: window.blackHoleApp.get('azim'), el: window.blackHoleApp.get('elev') }));
+    assert.equal(await page.getAttribute('#btn-gyro', 'aria-pressed'), 'true');
+    assert.ok(after.az < before.az - 5, `inclinar para a direita deveria girar o azimute: ${before.az} → ${after.az}`);
+    assert.ok(after.el > before.el + 3, `inclinar para frente deveria subir a elevação: ${before.el} → ${after.el}`);
+    await page.tap('#btn-gyro'); // desliga
+    assert.equal(await page.getAttribute('#btn-gyro', 'aria-pressed'), 'false');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
