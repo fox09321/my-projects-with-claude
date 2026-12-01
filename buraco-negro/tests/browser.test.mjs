@@ -152,3 +152,34 @@ test('desktop: tour guiado avança, aplica a cena de cada passo e fecha com Esc'
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+test('perda e recuperação do contexto WebGL (comum no celular) voltam a renderizar', { skip }, async () => {
+  const browser = await playwright.chromium.launch();
+  try {
+    const { page, errors } = await open(browser, 'Buraco Negro 3D.html', 'quality=low&animate=0', { viewport: { width: 640, height: 400 } });
+    assert.ok(await waitReady(page));
+    await page.evaluate(() => {
+      const gl = document.getElementById('gl').getContext('webgl2');
+      window.__lose = gl.getExtension('WEBGL_lose_context');
+      window.__lose.loseContext();
+    });
+    await page.waitForFunction(() => window.blackHoleApp.renderer.lost === true);
+    await page.evaluate(() => window.__lose.restoreContext());
+    // sem nenhuma interação, o app deve recompilar e voltar a refinar sozinho
+    await page.waitForFunction(() => window.blackHoleApp.renderer.ready === true, null, { timeout: 60000 });
+    assert.ok(await waitReady(page), 'não voltou a renderizar depois de restaurar o contexto');
+    // lê a imagem pelo caminho oficial de captura (com preserveDrawingBuffer: false, ler o
+    // canvas WebGL numa tarefa posterior ao desenho devolveria um buffer vazio)
+    const nonBlack = await page.evaluate(async () => {
+      const blob = await window.blackHoleApp.renderer.capture();
+      const bmp = await createImageBitmap(blob);
+      const c = document.createElement('canvas'); c.width = 64; c.height = 40;
+      const ctx = c.getContext('2d'); ctx.drawImage(bmp, 0, 0, 64, 40);
+      const d = ctx.getImageData(0, 0, 64, 40).data; let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) n++;
+      return n;
+    });
+    assert.ok(nonBlack > 50, 'a tela ficou preta depois da recuperação');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

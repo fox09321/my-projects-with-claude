@@ -79,6 +79,7 @@ class ControlPanel {
       const at = ParamScale.sliderAttrs(p);
       e.input.style.setProperty('--pct', ((s - at.min) / (at.max - at.min) * 100).toFixed(2) + '%');
       e.out.textContent = p.fmt ? p.fmt(v) : String(v);
+      e.input.setAttribute('aria-valuetext', e.out.textContent);
     } else if (p.type === 'check') {
       e.input.checked = !!v;
     } else if (p.type === 'select') {

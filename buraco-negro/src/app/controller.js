@@ -48,6 +48,8 @@ class BlackHoleApp {
       maxRefinePx: this.platform === 'mobile' ? 2.5e6 : 8.3e6,
       onStatus: msg => this._emit('status', msg),
       onSlow: () => this._degradeQuality(),
+      // o laço dorme sem trabalho: depois de recuperar o contexto, acorda e redesenha
+      onRestored: () => { this.renderer.resetClock(); this.overlayDirty = true; this.wake(); },
     });
     this._applyQuality();
     const t0 = performance.now();

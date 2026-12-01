@@ -72,7 +72,7 @@ leva a cena até lá com uma transição suave: a sombra se deforma continuament
 | Céu | pontos por hash (cintilavam) | estrelas com PSF e temperatura, **Via Láctea** procedural, grade celeste |
 | Extras | — | tour guiado, sombra teórica, dados físicos em SI, diagrama de trajetórias, modos de diagnóstico, 10 cenários com transições suaves, foto 4K |
 | Celular | — | versão dedicada |
-| Testes | — | **29 testes**: física, aplicação, GPU × CPU pixel a pixel (céu e disco), cache, navegador (desktop, mobile, foto e tour) |
+| Testes | — | **30 testes**: física, aplicação, GPU × CPU pixel a pixel (céu e disco), cache, navegador (desktop, mobile, foto, tour e perda de contexto) |
 
 ---
 
@@ -186,7 +186,7 @@ npm run test:all  # tudo
 | **GPU × CPU** | o shader (float32) concorda com o integrador JS (float64) **pixel a pixel**: mediana 0,004°, zero divergências de captura em 30 720 pixels |
 | **GPU × CPU no disco** | raio do cruzamento e **fator de redshift g** do shader = `Kerr.diskRedshift` independente em JS: mediana ~10⁻⁷ (limite do float32), inclusive no gás em queda e com câmera em movimento |
 | cache × traçado | re-sombrear o G-buffer reproduz o traçado completo (diferença média < 0,1%) |
-| navegador | as duas versões carregam sem erros, refinam, respondem a arrastar/roda/teclado/**pinça multitoque** e rodam todos os cenários; a foto em alta resolução gera o PNG certo |
+| navegador | as duas versões carregam sem erros, refinam, respondem a arrastar/roda/teclado/**pinça multitoque** e rodam todos os cenários; a foto em alta resolução gera o PNG certo; o tour avança e fecha; após **perder e recuperar o contexto WebGL** o app volta a desenhar sozinho |
 
 ---
 

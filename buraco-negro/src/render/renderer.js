@@ -44,6 +44,7 @@ class BlackHoleRenderer {
     }, options);
     this.onStatus = options.onStatus || (() => {});
     this.onSlow = options.onSlow || (() => {});
+    this.onRestored = options.onRestored || (() => {});
     this.slowFrames = 0;
     this.trace = {};           // uniformes do traçado
     this.post = { exposure: 0, bloom: 0.12, vignette: 0.35, saturation: 1, tonemap: 0, diag: 0 };
@@ -78,7 +79,9 @@ class BlackHoleRenderer {
     });
     canvas.addEventListener('webglcontextrestored', () => {
       this.lost = false;
-      this.init().then(() => this.onStatus('')).catch(err => this.onStatus(String(err)));
+      // recria tudo (programas, tabela, alvos) e avisa o app para voltar a desenhar
+      this.init().then(() => { this.onStatus('Gráficos restaurados'); this.onRestored(); })
+        .catch(err => this.onStatus(String(err)));
     });
   }
 
