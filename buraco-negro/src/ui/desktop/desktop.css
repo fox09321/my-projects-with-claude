@@ -77,6 +77,16 @@ details.group > summary:hover .ico:first-child { color: var(--accent); }
   font-size: 0.85rem; color: var(--fg); text-decoration: none;
 }
 
+/* foto em alta resolução */
+.photo-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(2, 3, 8, 0.55);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.photo-card { width: min(380px, calc(100vw - 32px)); padding: 20px 22px; text-align: center; }
+.photo-card h2 { margin: 0 0 4px; font-size: 1rem; }
+.photo-info { margin: 0 0 14px; font-size: 0.8rem; color: var(--fg-dim); }
+.photo-bar { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+#photo-progress { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #ffd9a0); transition: width 0.2s; }
+.photo-pct { margin: 8px 0 14px; font-family: var(--mono); font-size: 0.8rem; color: var(--fg-dim); }
+
 body.ui-hidden .panel, body.ui-hidden .toolbar, body.ui-hidden .data-panel, body.ui-hidden .hud,
 body.ui-hidden .hint, body.ui-hidden .expand-btn { opacity: 0; pointer-events: none; }
 body.ui-hidden .panel { transform: translateX(calc(-100% - 24px)); }

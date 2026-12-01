@@ -64,6 +64,16 @@
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<div id="photo" class="photo-modal" hidden role="dialog" aria-modal="true" aria-labelledby="photo-title">
+  <div class="photo-card glass">
+    <h2 id="photo-title">Renderizando foto</h2>
+    <p id="photo-info" class="photo-info"></p>
+    <div class="photo-bar"><div id="photo-progress"></div></div>
+    <p id="photo-pct" class="photo-pct">0%</p>
+    <button id="photo-cancel" class="btn" type="button">Cancelar</button>
+  </div>
+</div>
+
 <dialog id="help" class="help-dialog" aria-labelledby="help-title">
   <header><h2 id="help-title">Sobre a física e os controles</h2><button class="icon-btn" type="button" data-close aria-label="Fechar"></button></header>
   <div class="help-body">
@@ -78,7 +88,8 @@
       <tr><td><kbd>G</kbd></td><td>alternar céu estrelado / grade</td></tr>
       <tr><td><kbd>O</kbd></td><td>contorno teórico da sombra</td></tr>
       <tr><td><kbd>I</kbd></td><td>painel de dados físicos</td></tr>
-      <tr><td><kbd>P</kbd></td><td>salvar imagem PNG</td></tr>
+      <tr><td><kbd>P</kbd></td><td>salvar imagem PNG (como está na tela)</td></tr>
+      <tr><td><kbd>Shift</kbd>+<kbd>P</kbd></td><td>foto em alta resolução (4K, 16 amostras)</td></tr>
       <tr><td><kbd>H</kbd></td><td>ocultar a interface</td></tr>
       <tr><td><kbd>F</kbd></td><td>tela cheia</td></tr>
     </table>

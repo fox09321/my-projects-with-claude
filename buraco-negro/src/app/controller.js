@@ -254,6 +254,40 @@ class BlackHoleApp {
     return 'downloaded';
   }
 
+  /**
+   * Foto em alta resolução (fora da tela). O laço normal fica pausado durante a renderização
+   * e o centro óptico volta ao meio (na foto não há painéis cobrindo a cena).
+   */
+  async photo({ longSide = 3840, maxPx = 8.3e6, samples = 16, onProgress, signal } = {}) {
+    if (this.exporting) throw new Error('já existe uma foto em andamento');
+    const aspect = this.cssW / this.cssH;
+    let w = aspect >= 1 ? longSide : longSide * aspect, h = aspect >= 1 ? longSide / aspect : longSide;
+    const k = Math.min(1, Math.sqrt(maxPx / (w * h)));
+    w = Math.round(w * k); h = Math.round(h * k);
+    this.exporting = true;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    try {
+      const q = QUALITY[this.P.quality] || QUALITY.high;
+      // a foto usa no mínimo a precisão de integração da qualidade "alta"
+      const best = q.eps <= QUALITY.high.eps ? q : QUALITY.high;
+      this.renderer.setTrace(Scene.traceUniforms(this.P, this.animTime, best, [0.5, 0.5]));
+      this.renderer.setPost(Scene.postUniforms(this.P));
+      const blob = await this.renderer.renderPhoto({ width: w, height: h, samples, onProgress, signal });
+      const name = `buraco-negro-${w}x${h}-a${this.P.spin.toFixed(2)}.png`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      return { w, h, bytes: blob.size, name };
+    } finally {
+      this.exporting = false;
+      this.renderer.invalidate();
+      this.wake();
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Entrada: arrastar (orbitar), pinça e roda (zoom), toque duplo (centralizar)
   // ---------------------------------------------------------------------------
@@ -343,7 +377,7 @@ class BlackHoleApp {
   // ---------------------------------------------------------------------------
   wake() {
     // durante o próprio _tick o agendamento é decidido no final dele (evita 2 rAF por quadro)
-    if (this.raf || this.inTick || document.hidden || !this.renderer) return;
+    if (this.raf || this.inTick || this.exporting || document.hidden || !this.renderer) return;
     this.raf = requestAnimationFrame(t => this._tick(t));
   }
 

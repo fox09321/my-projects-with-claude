@@ -40,6 +40,7 @@ Os dois são **arquivos únicos e autocontidos**: abrem com duplo clique, sem se
 | `1`…`0` | **Cenários** | cenários prontos |
 | `G` · `O` · `I` | | grade celeste · sombra teórica · dados físicos |
 | `P` · `F` · `H` · `?` | 📷 · ⛶ · ? | salvar PNG · tela cheia · ocultar interface · ajuda |
+| `Shift`+`P` | | **foto 4K** com 16 amostras por pixel (renderizada fora da tela, com progresso) |
 
 O estado completo vai para a URL (`#spin=0.95&elev=4…`). O botão 🔗 copia um link que reproduz exatamente a mesma vista.
 
@@ -62,9 +63,9 @@ O estado completo vai para a URL (`#spin=0.95&elev=4…`). O botão 🔗 copia u
 | Imagem | LDR, Reinhard, sem anti-aliasing | HDR, bloom em mips, **AgX**/ACES, refinamento progressivo com jitter |
 | Desempenho | quadro inteiro bloqueante (`gl.finish`) | resolução dinâmica, tiles, **cache de geodésicas** para animar |
 | Céu | pontos por hash (cintilavam) | estrelas com PSF e temperatura, **Via Láctea** procedural, grade celeste |
-| Extras | — | sombra teórica, dados físicos em SI, diagrama de trajetórias, modos de diagnóstico, 10 cenários |
+| Extras | — | sombra teórica, dados físicos em SI, diagrama de trajetórias, modos de diagnóstico, 10 cenários, foto 4K |
 | Celular | — | versão dedicada |
-| Testes | — | **18 testes**: física, GPU × CPU pixel a pixel, cache, navegador (desktop e mobile) |
+| Testes | — | **19 testes**: física, GPU × CPU pixel a pixel, cache, navegador (desktop, mobile e foto) |
 
 ---
 
@@ -175,7 +176,7 @@ npm run test:all  # tudo
 | cor | 6504 K ≈ branco, luminância ∝ T no regime de Rayleigh–Jeans |
 | **GPU × CPU** | o shader (float32) concorda com o integrador JS (float64) **pixel a pixel**: mediana 0,004°, zero divergências de captura em 30 720 pixels |
 | cache × traçado | re-sombrear o G-buffer reproduz o traçado completo (diferença média < 0,1%) |
-| navegador | as duas versões carregam sem erros, refinam, respondem a arrastar/roda/teclado/**pinça multitoque** e rodam todos os cenários |
+| navegador | as duas versões carregam sem erros, refinam, respondem a arrastar/roda/teclado/**pinça multitoque** e rodam todos os cenários; a foto em alta resolução gera o PNG certo |
 
 ---
 
@@ -227,6 +228,8 @@ Decisões de projeto:
   - *Refinamento*: parado, acumula N amostras com jitter de Halton por blending de hardware (`CONSTANT_ALPHA = 1/(n+1)`), em tiles para nunca acionar o watchdog da GPU no celular. Depois **para de renderizar**, o que economiza bateria.
   - *Cache de geodésicas*: com a câmera parada, as geodésicas não mudam. Um traçado com MRT grava os dois primeiros cruzamentos do disco e o céu, e a animação, assim como os ajustes de temperatura, turbulência e opacidade, só re-sombreia em resolução cheia.
   - Mudanças de pós-processamento (exposição, bloom, tone mapping) só recompõem a imagem.
+  - *Adaptação*: se nem a resolução mínima alcança o tempo de quadro, a qualidade desce um nível sozinha; refinamento e cache têm teto de pixels (monitores 4K, celulares).
+  - *Foto*: 4K fora da tela, em tiles com orçamento de tempo (a página não trava), composta num alvo RGBA8 e lida com `readPixels`.
 - **Robustez:** perda de contexto WebGL (comum no celular) é tratada, a compilação de shaders é assíncrona (`KHR_parallel_shader_compile`), há fallback sem float e as pausas usam `visibilitychange`.
 
 ## Desenvolvimento

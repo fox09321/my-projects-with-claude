@@ -266,6 +266,9 @@
     p.style.opacity = v >= 1 ? '0' : '1';
   });
 
+  // gancho de depuração/testes automatizados
+  window.blackHoleApp = app;
+
   // ---------------- início ----------------
   try {
     await app.start();

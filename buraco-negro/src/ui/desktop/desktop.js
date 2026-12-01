@@ -88,6 +88,7 @@
     { id: 'data', icon: 'data', label: 'Dados físicos (I)', toggle: () => toggleData(), pressed: () => !$('#data').hidden },
     'sep',
     { id: 'shot', icon: 'camera', label: 'Salvar imagem PNG (P)', toggle: () => capture() },
+    { id: 'photo', icon: 'image', label: 'Foto em alta resolução 4K (Shift+P)', toggle: () => photo() },
     { id: 'link', icon: 'link', label: 'Copiar link desta vista', toggle: () => copyLink() },
     { id: 'full', icon: 'expand', label: 'Tela cheia (F)', toggle: () => toggleFullscreen() },
     { id: 'help', icon: 'help', label: 'Física e atalhos (?)', toggle: () => openHelp() },
@@ -134,6 +135,42 @@
   async function capture() {
     try { await app.capture(); toast('Imagem salva'); } catch (e) { toast('Não foi possível salvar a imagem'); }
   }
+  let photoCtl = null;
+  async function photo() {
+    if (photoCtl) return;
+    const modal = $('#photo');
+    photoCtl = new AbortController();
+    modal.hidden = false;
+    $('#photo-progress').style.width = '0%';
+    $('#photo-pct').textContent = '0%';
+    const t0 = performance.now();
+    try {
+      const info = await app.photo({
+        signal: photoCtl.signal,
+        onProgress: f => {
+          $('#photo-progress').style.width = (f * 100).toFixed(1) + '%';
+          const el = (performance.now() - t0) / 1000;
+          const eta = f > 0.03 ? Math.max(0, el / f - el) : NaN;
+          $('#photo-pct').textContent = `${Math.round(f * 100)}%` + (isFinite(eta) ? ` · faltam ~${Math.ceil(eta)} s` : '');
+        },
+      });
+      toast(`Foto ${info.w}×${info.h} salva (${(info.bytes / 1048576).toFixed(1)} MB)`);
+    } catch (e) {
+      toast(e && e.name === 'AbortError' ? 'Foto cancelada' : 'Falha na foto: ' + (e.message || e));
+    } finally {
+      modal.hidden = true;
+      photoCtl = null;
+    }
+  }
+  $('#photo-cancel').addEventListener('click', () => photoCtl && photoCtl.abort());
+  $('#photo').addEventListener('pointerdown', e => e.stopPropagation());
+  const photoInfo = () => {
+    const a = innerWidth / innerHeight;
+    $('#photo-info').textContent = `${a >= 1 ? 3840 : Math.round(3840 * a)}×${a >= 1 ? Math.round(3840 / a) : 3840} pixels · 16 amostras por pixel`;
+  };
+  photoInfo();
+  window.addEventListener('resize', photoInfo);
+
   async function copyLink() {
     const url = app.shareURL();
     try { await navigator.clipboard.writeText(url); toast('Link copiado'); }
@@ -184,7 +221,7 @@
       case 'g': case 'G': app.set('sky', app.get('sky') === 'grid' ? 'stars' : 'grid'); break;
       case 'o': case 'O': app.set('overlay', !app.get('overlay')); break;
       case 'i': case 'I': toggleData(); break;
-      case 'p': case 'P': capture(); break;
+      case 'p': case 'P': if (e.shiftKey) photo(); else capture(); break;
       case 'f': case 'F': toggleFullscreen(); break;
       case 'h': case 'H': document.body.classList.toggle('ui-hidden'); updateCenter(); break;
       case '?': openHelp(); break;
@@ -197,6 +234,9 @@
 
   // Em aparelho de toque, sugere a versão mobile
   if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820) $('#mobile-banner').hidden = false;
+
+  // gancho de depuração/testes automatizados
+  window.blackHoleApp = app;
 
   // ---------------- início ----------------
   try {

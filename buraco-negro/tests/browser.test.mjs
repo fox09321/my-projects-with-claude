@@ -116,3 +116,21 @@ test('mobile: inicia no iPhone, folha deslizante, pinça e cenário', { skip }, 
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+test('desktop: foto em alta resolução gera um PNG do tamanho pedido e o app continua', { skip }, async () => {
+  const browser = await playwright.chromium.launch();
+  try {
+    const { page, errors } = await open(browser, 'Buraco Negro 3D.html', 'quality=low&animate=0',
+      { viewport: { width: 800, height: 500 }, acceptDownloads: true });
+    const download = page.waitForEvent('download', { timeout: 120000 });
+    const info = await page.evaluate(() => window.blackHoleApp.photo({ longSide: 480, samples: 2 }));
+    const d = await download;
+    assert.equal(info.w, 480);
+    assert.equal(info.h, 300);
+    assert.match(d.suggestedFilename(), /^buraco-negro-480x300-.*\.png$/);
+    assert.ok(info.bytes > 10000, 'PNG suspeitamente pequeno');
+    // o laço normal volta a renderizar
+    assert.ok(await waitReady(page), 'o app não voltou a refinar depois da foto');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

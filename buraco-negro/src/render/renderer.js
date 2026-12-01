@@ -384,6 +384,81 @@ class BlackHoleRenderer {
     return false;
   }
 
+  /**
+   * Foto em alta resolução, fora da tela: traça w×h com `samples` amostras (jitter de Halton)
+   * em tiles, cedendo a vez ao navegador entre lotes (a página não trava e o watchdog da GPU
+   * não dispara). `overrides` permite trocar uniformes só para a foto (ex.: centro óptico).
+   * Devolve um Blob PNG. Aceita AbortSignal para cancelar.
+   */
+  async renderPhoto({ width, height, samples = 16, overrides = {}, onProgress = () => {}, signal } = {}) {
+    if (!this.ready || this.lost) throw new Error('renderizador indisponível');
+    if (this.direct) throw new Error('indisponível no modo de compatibilidade');
+    const gl = this.gl;
+    const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    const w = Math.max(16, Math.min(Math.round(width), maxTex)), h = Math.max(16, Math.min(Math.round(height), maxTex));
+    const saved = {};
+    for (const k in overrides) { saved[k] = this.trace[k]; this.trace[k] = overrides[k]; }
+    const acc = this._target(w, h);
+    const out = { tex: gl.createTexture(), fbo: gl.createFramebuffer(), w, h };
+    try {
+      gl.bindTexture(gl.TEXTURE_2D, out.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, out.fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out.tex, 0);
+      const T = 256, tx = Math.ceil(w / T), total = tx * Math.ceil(h / T);
+      let batch = 1;
+      for (let n = 0; n < samples; n++) {
+        const jitter = n === 0 ? [0, 0] : [this._halton(n + 1, 2) - 0.5, this._halton(n + 1, 3) - 0.5];
+        for (let tile = 0; tile < total;) {
+          if (signal && signal.aborted) throw new DOMException('cancelado', 'AbortError');
+          if (this.lost) throw new Error('contexto gráfico perdido durante a foto');
+          gl.bindVertexArray(this.vao);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, acc.fbo);
+          gl.viewport(0, 0, w, h);
+          this._traceUniforms(w, h, jitter);
+          gl.enable(gl.SCISSOR_TEST);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+          gl.blendColor(0, 0, 0, 1 / (n + 1));
+          const t0 = performance.now();
+          for (let k = 0; k < batch && tile < total; k++, tile++) {
+            gl.scissor((tile % tx) * T, Math.floor(tile / tx) * T, T, T);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+          }
+          gl.disable(gl.BLEND);
+          gl.disable(gl.SCISSOR_TEST);
+          // espera o navegador apresentar um quadro: o intervalo reflete o custo na GPU
+          await new Promise(r => requestAnimationFrame(r));
+          const dt = performance.now() - t0;
+          batch = dt > 70 ? Math.max(1, Math.floor(batch * 0.6)) : dt < 35 ? Math.min(batch + 1, 64) : batch;
+          onProgress((n + tile / total) / samples);
+        }
+      }
+      this._composite(acc, out);
+      const px = new Uint8Array(w * h * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, out.fbo);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      // WebGL lê de baixo para cima: inverte as linhas para a imagem
+      const c2 = document.createElement('canvas');
+      c2.width = w; c2.height = h;
+      const ctx = c2.getContext('2d');
+      const img = ctx.createImageData(w, h);
+      const row = w * 4;
+      for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * row, (h - y) * row), y * row);
+      ctx.putImageData(img, 0, 0);
+      onProgress(1);
+      return await new Promise((res, rej) => c2.toBlob(b => (b ? res(b) : rej(new Error('falha ao codificar PNG'))), 'image/png'));
+    } finally {
+      Object.assign(this.trace, saved);
+      this._freeTarget(acc);
+      gl.deleteTexture(out.tex);
+      gl.deleteFramebuffer(out.fbo);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      this.needComposite = true;
+      this.resetClock();
+    }
+  }
+
   /** O laço parou e vai recomeçar: o próximo intervalo de tempo não é representativo. */
   resetClock() { this.lastTime = null; this.lastKind = null; }
 
@@ -628,14 +703,16 @@ class BlackHoleRenderer {
     return chain[0];
   }
 
-  _composite(src) {
+  /** Composição final; `dst` (opcional) = { fbo, w, h } para renderizar fora da tela. */
+  _composite(src, dst = null) {
     if (!src || this.direct) return;
-    this.lastSrc = src;
+    if (!dst) this.lastSrc = src;
     const gl = this.gl;
     gl.bindVertexArray(this.vao);
     const bloom = this.post.diag ? null : this._bloom(src);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    const outW = dst ? dst.w : this.canvas.width, outH = dst ? dst.h : this.canvas.height;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fbo : null);
+    gl.viewport(0, 0, outW, outH);
     const c = this.progs.comp;
     gl.useProgram(c.p);
     gl.activeTexture(gl.TEXTURE0);
@@ -656,7 +733,7 @@ class BlackHoleRenderer {
     this._set(c, 'uDiag', p.diag ? 1 : 0);
     this._set(c, 'uFrame', this.frameNo);
     this._set(c, 'uSrcSize', [src.w, src.h]);
-    this._set(c, 'uBicubic', src.w < this.canvas.width * 0.9 ? 1 : 0);
+    this._set(c, 'uBicubic', src.w < outW * 0.9 ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.needComposite = false;
   }
