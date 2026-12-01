@@ -51,7 +51,7 @@ const Scene = (() => {
       uSpin: a,
       uRh: D.rPlus,
       uRcap: Kerr.captureRadius(a),
-      uREsc: Math.max(2 * rObs, 150),
+      uREsc: Kerr.escapeRadius(rObs),
       uEps: q.eps,
       uMaxSteps: q.maxSteps,
       uRisco: D.rIsco,

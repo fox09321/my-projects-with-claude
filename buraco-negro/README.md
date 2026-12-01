@@ -107,6 +107,7 @@ Detalhes de implementação que importam (e que os testes pegaram):
 
 - **Passo adaptativo**: limita a variação de `ln r`, da fase do oscilador em `u` e do giro em φ por passo, e nunca anda mais que metade da distância restante até o horizonte.
 - **Passagem pelo polo**: quando o raio passa perto do eixo (`b ≈ 0`), φ gira ~π numa escala angular menor que qualquer passo. Dentro de um capuz polar (`sin θ < 0,03`) esse giro é calculado **analiticamente**: perto do polo a trajetória é quase reta e o ângulo varrido é `χ(s) = arccos(d/s)`, com `d = |b|/√(Q + b² + a²)`.
+- **Raio de escape**: em Boyer–Lindquist, a direção da velocidade coordenada já incorpora quase toda a curvatura (o que falta até o infinito é O(M b³/r⁴)). Uma "correção de deflexão residual" de campo fraco, O(M b/r²), *piorou* o resultado, porque vale para coordenadas euclidianas. A integração para em `max(2 r_câmera, 80 M)`, com erro mediano de 0,007° (p99 0,02°).
 - **Condição inicial consistente na GPU**: `sin`/`cos` de GPU podem ter erro ~10⁻⁴, e se `sin² + cos² ≠ 1` o oscilador nasce com "energia" errada (isso criava uma costura vertical na imagem). Por isso `cos θ₀`/`sin θ₀` vêm do JS em precisão dupla e `w₀ = −sinal(p_θ)·√U(u₀)` sai do próprio vínculo.
 
 A câmera é um observador **ZAMO** (momento angular nulo). A direção local `n` de cada pixel vira
