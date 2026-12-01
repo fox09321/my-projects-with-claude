@@ -39,7 +39,8 @@ async function waitReady(page, ms = 60000) {
 }
 const hashParam = (page, k) => page.evaluate(k => new URLSearchParams(location.hash.slice(1)).get(k), k);
 // O estado vai para a URL com debounce (e a inércia do arrasto o adia): espera a condição.
-async function waitHash(page, k, pred, ms = 15000) {
+// Prazo folgado: com renderização por software (CI, headless) cada quadro pode levar segundos.
+async function waitHash(page, k, pred, ms = 40000) {
   const t0 = Date.now();
   let v = null;
   while (Date.now() - t0 < ms) {
