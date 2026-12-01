@@ -97,11 +97,28 @@ const DataPanel = {
     const wienNm = 2.897771955e-3 / d.Tmax * 1e9;
     const band = wienNm < 10 ? 'raios X' : wienNm < 120 ? 'ultravioleta extremo' : wienNm < 380 ? 'ultravioleta' : wienNm < 750 ? 'visível' : 'infravermelho';
     const tPhys = Math.min(Math.max(d.Tmax, 1800), 60000);
-    container.innerHTML = `
-      <figure class="orbit-fig">
-        <canvas class="orbit-plot" aria-label="Trajetórias de fótons no plano equatorial"></canvas>
-        <figcaption>Luz no plano equatorial, chegando da esquerda. Com rotação, os raios prógrados (por baixo) chegam mais perto antes de serem capturados: é o arrasto de referenciais.</figcaption>
-      </figure>
+    // O diagrama fica num canvas persistente e é redesenhado com debounce: integrar os raios
+    // custa ~10–20 ms (mais no celular) e não deve travar o arrasto do slider de spin.
+    let fig = container.querySelector('.orbit-fig');
+    if (!fig) {
+      container.innerHTML = `
+        <figure class="orbit-fig">
+          <canvas class="orbit-plot" aria-label="Trajetórias de fótons no plano equatorial"></canvas>
+          <figcaption>Luz no plano equatorial, chegando da esquerda. Com rotação, os raios prógrados (por baixo) chegam mais perto antes de serem capturados: é o arrasto de referenciais.</figcaption>
+        </figure>
+        <div class="data-tables"></div>`;
+      fig = container.querySelector('.orbit-fig');
+    }
+    const plot = fig.querySelector('.orbit-plot');
+    if (plot.dataset.spin !== String(d.a)) {
+      clearTimeout(DataPanel.timer);
+      DataPanel.timer = setTimeout(() => {
+        if (!plot.isConnected) return;
+        OrbitPlot.draw(plot, d.a);
+        plot.dataset.spin = String(d.a);
+      }, plot.dataset.spin ? 160 : 0);
+    }
+    container.querySelector('.data-tables').innerHTML = `
       <table class="data-table">
         ${sec('Geometria', [
           row('Horizonte de eventos r₊', `${M(d.rPlus)} = ${L(d.rPlus)}`, 'M + √(M² − a²)'),
@@ -142,7 +159,5 @@ const DataPanel = {
         <button type="button" class="btn btn-ghost" data-act="tphys">Usar T física no disco (${Fmt.num(Math.round(tPhys), 0)} K)</button>
       </div>`;
     container.querySelector('[data-act="tphys"]').addEventListener('click', () => app.set('tPeak', tPhys));
-    const plot = container.querySelector('.orbit-plot');
-    requestAnimationFrame(() => OrbitPlot.draw(plot, d.a));
   },
 };

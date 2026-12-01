@@ -329,8 +329,10 @@ class BlackHoleRenderer {
   }
 
   /**
-   * Executa o trabalho de um quadro. `animating` força o modo interativo (o disco gira ou a
-   * câmera orbita sozinha). Devolve true se algo foi desenhado.
+   * Executa o trabalho de um quadro, na ordem de prioridade: geometria mudou → traçado
+   * interativo; só a emissão mudou → cache (ou interativo enquanto o cache é construído);
+   * parado → refinamento progressivo; só pós-processamento → recompõe. Devolve true se
+   * algo foi desenhado.
    */
   frame(now) {
     if (!this.ready || this.lost) return false;
@@ -363,7 +365,7 @@ class BlackHoleRenderer {
       // Enquanto o cache não fica pronto, continua no modo interativo e o constrói aos poucos
       let mixed = false;
       if (useCache && now - this.lastGeom > this.cfg.idleDelay) { this._buildCacheTiles(); mixed = true; }
-      if (this.cache.complete) this._renderShade(); else this._renderInteractive();
+      if (useCache && this.cache.complete) this._renderShade(); else this._renderInteractive();
       this.lastKind = mixed ? 'cache' : 'inter';
       return true;
     }
