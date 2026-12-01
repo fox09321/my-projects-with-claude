@@ -12,6 +12,7 @@
  */
 import { readFileSync, writeFileSync, watch, existsSync } from 'node:fs';
 import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,6 +31,7 @@ const SHADERS = {
 const CORE_JS = [
   'src/physics/kerr.js',
   'src/physics/color.js',
+  '@lut',
   '@shaders',
   'src/render/renderer.js',
   'src/app/params.js',
@@ -75,8 +77,19 @@ function shaderModule() {
   return `// Shaders GLSL (gerado a partir de src/render/shaders/*.glsl)\nconst SHADERS = ${JSON.stringify(obj, null, 1)};\n`;
 }
 
+/**
+ * Tabela de corpo negro pré-calculada (Planck × CIE 1931, 1024 temperaturas): evita ~0,1–0,4 s
+ * de cálculo na abertura, principalmente no celular. O renderer recalcula se ela faltar.
+ */
+function lutModule() {
+  const Color = createRequire(import.meta.url)('./src/physics/color.js');
+  const lut = Color.buildLUT(1024, 2.7, 7.7);
+  const b64 = Buffer.from(lut.data.buffer, lut.data.byteOffset, lut.data.byteLength).toString('base64');
+  return `// Tabela de corpo negro pré-calculada pelo build (src/physics/color.js)\nconst BB_LUT = ${JSON.stringify({ N: lut.N, log10Min: lut.log10Min, log10Max: lut.log10Max, b64 })};\n`;
+}
+
 function bundleJS(files) {
-  const body = files.map(f => (f === '@shaders' ? shaderModule() : `// ---- ${f} ----\n${read(f)}`)).join('\n');
+  const body = files.map(f => (f === '@shaders' ? shaderModule() : f === '@lut' ? lutModule() : `// ---- ${f} ----\n${read(f)}`)).join('\n');
   // Tudo num escopo próprio; '</script' não pode aparecer dentro de <script>.
   return `(() => {\n'use strict';\n${body}\n})();`.replace(/<\/script/gi, '<\\/script');
 }

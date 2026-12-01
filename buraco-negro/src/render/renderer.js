@@ -110,10 +110,6 @@ class BlackHoleRenderer {
 
     const traceSrc = this.direct ? SHADERS.trace.replace('#version 300 es', '#version 300 es\n#define DIRECT 1') : SHADERS.trace;
     const progs = { trace: this._program(SHADERS.vert, traceSrc) };
-    if (this.canCache) {
-      progs.gbuf = this._program(SHADERS.vert, SHADERS.trace.replace('#version 300 es', '#version 300 es\n#define GBUFFER 1'));
-      progs.shade = this._program(SHADERS.vert, SHADERS.shade);
-    }
     if (!this.direct) {
       progs.down = this._program(SHADERS.vert, SHADERS.bloomDown);
       progs.up = this._program(SHADERS.vert, SHADERS.bloomUp);
@@ -124,6 +120,10 @@ class BlackHoleRenderer {
     for (const [k, v] of Object.entries(progs)) this.progs[k] = this._introspect(v.p);
 
     this._createLUT();
+    // Os programas do cache de geodésicas só são necessários depois: compilam após a primeira
+    // imagem, fora do caminho crítico da abertura.
+    this.pendingCache = null;
+    if (this.canCache) setTimeout(() => this._startCacheCompile(), 60);
     this.targets = { inter: null, refine: null, shade: null };
     this.cache = { fbo: null, tex: [], w: 0, h: 0, tile: 0, complete: false };
     this.lastSrc = null;
@@ -162,6 +162,33 @@ class BlackHoleRenderer {
     }
   }
 
+  _startCacheCompile() {
+    if (this.lost || this.pendingCache || (this.progs && this.progs.gbuf)) return;
+    this.pendingCache = [
+      this._program(SHADERS.vert, SHADERS.trace.replace('#version 300 es', '#version 300 es\n#define GBUFFER 1')),
+      this._program(SHADERS.vert, SHADERS.shade),
+    ];
+  }
+
+  /** Os programas do cache estão prontos? (sem a extensão de compilação paralela, pode bloquear uma vez) */
+  _cacheProgramsReady() {
+    if (this.progs.gbuf) return true;
+    const pend = this.pendingCache;
+    if (!pend) return false;
+    const gl = this.gl;
+    if (this.extPar && !pend.every(o => gl.getProgramParameter(o.p, this.extPar.COMPLETION_STATUS_KHR))) return false;
+    if (!pend.every(o => gl.getProgramParameter(o.p, gl.LINK_STATUS))) {
+      console.warn('Cache de geodésicas indisponível:', pend.map(o => gl.getShaderInfoLog(o.fs)).join('\n'));
+      this.canCache = false;
+      this.pendingCache = null;
+      return false;
+    }
+    this.progs.gbuf = this._introspect(pend[0].p);
+    this.progs.shade = this._introspect(pend[1].p);
+    this.pendingCache = null;
+    return true;
+  }
+
   _introspect(p) {
     const gl = this.gl;
     const u = {};
@@ -190,7 +217,15 @@ class BlackHoleRenderer {
 
   _createLUT() {
     const gl = this.gl;
-    const lut = BlackbodyColor.buildLUT(1024, 2.7, 7.7);
+    let lut;
+    if (typeof BB_LUT !== 'undefined') {
+      // tabela embutida pelo build (base64 de um Float32Array little-endian)
+      const bin = atob(BB_LUT.b64), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      lut = { data: new Float32Array(bytes.buffer), N: BB_LUT.N, log10Min: BB_LUT.log10Min, log10Max: BB_LUT.log10Max };
+    } else {
+      lut = BlackbodyColor.buildLUT(1024, 2.7, 7.7);
+    }
     this.lutInfo = [lut.log10Min, lut.log10Max, lut.N];
     this.lut = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.lut);
@@ -359,7 +394,7 @@ class BlackHoleRenderer {
       this.shadeDirty = false;
       this.lastChange = now;
       this.refine.samples = this.refine.tile = 0;
-      const useCache = this.canCache && !this.direct && (this.trace.uView | 0) === 0;
+      const useCache = this.canCache && !this.direct && (this.trace.uView | 0) === 0 && this._cacheProgramsReady();
       if (useCache && this.cache.complete) {
         this._renderShade();
         this.lastKind = 'shade';
