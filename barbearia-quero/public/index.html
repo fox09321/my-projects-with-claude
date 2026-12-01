@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Barbearia Quero · Goiânia</title>
+    <meta name="description" content="Barbearia Quero em Goiânia: corte, barba e acabamento. Agende online e garanta seu horário com sinal de 50%." />
+    <meta name="theme-color" content="#0f0e0c" />
+    <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Oswald:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <script type="module" src="/js/home.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+    <div class="pole-stripe" aria-hidden="true"></div>
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a class="logo" href="/" aria-label="Barbearia Quero — início">
+          <svg class="logo__mark" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="20" cy="20" r="18.5" stroke-width="1.5" />
+            <circle cx="14" cy="27" r="3.5" />
+            <circle cx="26" cy="27" r="3.5" />
+            <path d="M16.5 24.5 27 10M23.5 24.5 13 10" stroke-linecap="round" />
+          </svg>
+          <span class="logo__text"><span class="logo__small">Barbearia</span><span class="logo__big">Quero</span></span>
+        </a>
+
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+          <span></span><span class="sr-only">Abrir menu</span>
+        </button>
+        <nav id="site-nav" class="site-nav" aria-label="Principal">
+          <a href="#servicos">Serviços</a>
+          <a href="#como-funciona">Como funciona</a>
+          <a href="#agendar">Agendar</a>
+          <a href="#localizacao">Localização</a>
+          <a class="nav-tab" href="/cliente">Área do Cliente</a>
+          <a class="btn btn--whatsapp" href="#" data-whatsapp>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/img/icons.svg#icon-whatsapp" /></svg>
+            WhatsApp
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="conteudo">
+      <!-- HERO -->
+      <section class="hero">
+        <div class="container hero__inner">
+          <div>
+            <p class="eyebrow">Goiânia · GO</p>
+            <h1 class="hero__title"><small>Barbearia</small><em>Quero</em></h1>
+            <p class="hero__slogan" data-config="slogan">Estilo de quem sabe o que quer.</p>
+            <div class="hero__actions">
+              <a class="btn btn--primary" href="#agendar">Agendar horário</a>
+              <a class="btn btn--whatsapp" href="#" data-whatsapp="Olá! Vim pelo site e gostaria de tirar uma dúvida.">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/img/icons.svg#icon-whatsapp" /></svg>
+                Chamar no WhatsApp
+              </a>
+            </div>
+            <ul class="hero__facts">
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                <span data-config="horario">Segunda a Sábado · 09:00 às 19:00</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z" /><path d="m9 12 2 2 4-4" /></svg>
+                <span>Sinal de <span data-config="percentual">50%</span> garante seu horário</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18" /></svg>
+                Pix ou cartão
+              </li>
+            </ul>
+          </div>
+          <div class="barber-pole" aria-hidden="true">
+            <div class="barber-pole__cap"></div>
+            <div class="barber-pole__glass"></div>
+            <div class="barber-pole__cap barber-pole__cap--bottom"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SERVIÇOS -->
+      <section class="section section--alt" id="servicos">
+        <div class="container">
+          <div class="section__head">
+            <p class="eyebrow">Serviços</p>
+            <h2 class="section__title">Tabela de preços</h2>
+            <p class="section__lead">Valores do atendimento completo. Para reservar, você paga <span data-config="percentual">50%</span> agora e o restante na barbearia.</p>
+          </div>
+          <div class="services-grid" id="services-grid" aria-busy="true">
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+            <div class="skeleton"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- COMO FUNCIONA -->
+      <section class="section" id="como-funciona">
+        <div class="container">
+          <div class="section__head">
+            <p class="eyebrow">Como funciona</p>
+            <h2 class="section__title">Agendou, garantiu</h2>
+            <p class="section__lead">Sem fila e sem horário furado. O sinal reserva a cadeira para você.</p>
+          </div>
+          <ol class="steps">
+            <li>
+              <h3>Escolha o horário</h3>
+              <p>Selecione o serviço, o dia e um dos horários livres da agenda.</p>
+            </li>
+            <li>
+              <h3>Pague o sinal</h3>
+              <p>Informe nome, telefone e e-mail e pague <span data-config="percentual">50%</span> do valor por Pix ou cartão. Você tem <span data-config="minutos">20</span> minutos para concluir.</p>
+            </li>
+            <li>
+              <h3>Pague o restante aqui</h3>
+              <p>No dia, é só chegar. O sinal é descontado e você paga a outra metade na barbearia.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- AGENDAMENTO -->
+      <section class="section section--alt" id="agendar">
+        <div class="container">
+          <div class="section__head">
+            <p class="eyebrow">Agendamento online</p>
+            <h2 class="section__title">Reserve sua cadeira</h2>
+            <p class="section__lead">Escolha, preencha seus dados e pague o sinal para confirmar.</p>
+          </div>
+
+          <form class="booking" id="booking-form" novalidate>
+            <div class="booking__form">
+              <fieldset class="panel">
+                <legend class="panel__title"><span class="panel__step">1</span> Serviço</legend>
+                <div class="option-list" id="service-options">
+                  <p class="hint">Carregando serviços…</p>
+                </div>
+              </fieldset>
+
+              <fieldset class="panel">
+                <legend class="panel__title"><span class="panel__step">2</span> Dia e horário</legend>
+                <div class="day-strip" id="day-strip" role="group" aria-label="Dias disponíveis"></div>
+                <div id="slots-area" aria-live="polite">
+                  <p class="hint hint--box">Escolha um serviço e um dia para ver os horários livres.</p>
+                </div>
+              </fieldset>
+
+              <fieldset class="panel">
+                <legend class="panel__title"><span class="panel__step">3</span> Seus dados</legend>
+                <div class="fields">
+                  <div class="field field--full">
+                    <label for="nome">Nome completo</label>
+                    <input id="nome" name="nome" type="text" autocomplete="name" required minlength="3" maxlength="80" placeholder="Ex.: João da Silva" />
+                  </div>
+                  <div class="field">
+                    <label for="telefone">Telefone / WhatsApp</label>
+                    <input id="telefone" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="(62) 99999-8888" />
+                  </div>
+                  <div class="field">
+                    <label for="email">E-mail</label>
+                    <input id="email" name="email" type="email" autocomplete="email" required maxlength="120" placeholder="voce@email.com" />
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+
+            <aside class="panel summary" aria-labelledby="summary-title">
+              <h3 class="panel__title" id="summary-title">Resumo</h3>
+              <dl class="summary__list">
+                <div class="summary__row"><dt>Serviço</dt><dd id="sum-service">—</dd></div>
+                <div class="summary__row"><dt>Data</dt><dd id="sum-date">—</dd></div>
+                <div class="summary__row"><dt>Horário</dt><dd id="sum-time">—</dd></div>
+                <div class="summary__row summary__row--total"><dt>Valor total</dt><dd id="sum-total">—</dd></div>
+              </dl>
+              <div class="summary__deposit">
+                <div class="summary__deposit-row">
+                  <span>Sinal agora (<span data-config="percentual">50%</span>)</span>
+                  <strong id="sum-deposit">R$ 0,00</strong>
+                </div>
+                <p>Restante na barbearia: <b id="sum-rest">—</b></p>
+              </div>
+              <label class="check">
+                <input type="checkbox" id="aceite" required />
+                <span>Entendo que o sinal reserva meu horário e é descontado do valor total no dia do atendimento.</span>
+              </label>
+              <p class="form-error" id="form-error" role="alert"></p>
+              <button class="btn btn--primary btn--block" type="submit" id="submit-btn">Pagar sinal e agendar</button>
+              <p class="summary__note">O horário fica reservado por <span data-config="minutos">20</span> minutos até o pagamento.</p>
+            </aside>
+          </form>
+        </div>
+      </section>
+
+      <!-- LOCALIZAÇÃO -->
+      <section class="section" id="localizacao">
+        <div class="container">
+          <div class="section__head">
+            <p class="eyebrow">Localização</p>
+            <h2 class="section__title">Onde estamos</h2>
+          </div>
+          <div class="location">
+            <div>
+              <ul class="info-list">
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+                  <div><strong>Endereço</strong><span data-config="endereco">Goiânia - GO</span></div>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                  <div><strong>Horário</strong><span data-config="dias">Segunda a Sábado</span><br /><span data-config="horas">09:00 às 19:00</span></div>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg>
+                  <div><strong>Contato</strong><span>Atendimento pelo WhatsApp</span></div>
+                </li>
+              </ul>
+              <div class="location__actions">
+                <a class="btn btn--ghost" id="maps-link" href="https://www.google.com/maps/search/?api=1&amp;query=Goi%C3%A2nia%20-%20GO" target="_blank" rel="noopener">Abrir no Google Maps</a>
+                <a class="btn btn--whatsapp" href="#" data-whatsapp="Olá! Pode me passar a localização da barbearia?">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/img/icons.svg#icon-whatsapp" /></svg>
+                  WhatsApp
+                </a>
+              </div>
+            </div>
+            <div class="map">
+              <iframe id="map-frame" title="Mapa com a localização da Barbearia Quero em Goiânia" src="https://www.google.com/maps?q=Goi%C3%A2nia%20-%20GO&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="site-footer__grid">
+          <div>
+            <a class="logo" href="/" aria-label="Barbearia Quero — início">
+              <svg class="logo__mark" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="20" cy="20" r="18.5" stroke-width="1.5" />
+                <circle cx="14" cy="27" r="3.5" />
+                <circle cx="26" cy="27" r="3.5" />
+                <path d="M16.5 24.5 27 10M23.5 24.5 13 10" stroke-linecap="round" />
+              </svg>
+              <span class="logo__text"><span class="logo__small">Barbearia</span><span class="logo__big">Quero</span></span>
+            </a>
+            <p data-config="slogan">Estilo de quem sabe o que quer.</p>
+          </div>
+          <div>
+            <h4>Visite</h4>
+            <ul>
+              <li data-config="endereco">Goiânia - GO</li>
+              <li data-config="horario">Segunda a Sábado · 09:00 às 19:00</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Links</h4>
+            <ul>
+              <li><a href="#agendar">Agendar horário</a></li>
+              <li><a href="/cliente">Área do Cliente</a></li>
+              <li><a href="#" data-whatsapp>WhatsApp</a></li>
+              <li><a href="/admin">Painel (equipe)</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="site-footer__bottom">
+          <span>© <span data-config="ano">2026</span> Barbearia Quero · Goiânia - GO</span>
+          <span>Pagamentos processados com segurança.</span>
+        </div>
+      </div>
+    </footer>
+
+    <a class="whatsapp-float" href="#" data-whatsapp aria-label="Conversar no WhatsApp">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="/img/icons.svg#icon-whatsapp" /></svg>
+    </a>
+  </body>
+</html>

@@ -1,0 +1,390 @@
+/* ==========================================================================
+   Painel administrativo — complementa style.css
+   ========================================================================== */
+
+body.admin {
+  min-height: 100vh;
+}
+
+/* ---------- Login ---------- */
+.login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px var(--gutter);
+  background: radial-gradient(700px 400px at 50% 0%, rgba(201, 161, 74, 0.14), transparent 70%), var(--bg);
+}
+.login__card {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.login__brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 4px;
+}
+.login__brand .logo__mark {
+  width: 48px;
+  height: 48px;
+  color: var(--accent);
+}
+.login__brand h1 {
+  margin: 0;
+  font-size: 28px;
+  text-transform: uppercase;
+}
+.login__brand p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.login__back {
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+/* ---------- Estrutura ---------- */
+.admin-shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 100vh;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 24px 16px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+.sidebar .logo {
+  padding: 0 8px;
+}
+.sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sidebar__nav a {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 14px;
+  text-decoration: none;
+}
+.sidebar__nav a:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.sidebar__nav a[aria-current='page'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.sidebar__footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 8px;
+  font-size: 14px;
+}
+.sidebar__footer a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.sidebar__user {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.admin-main {
+  padding: 32px clamp(16px, 3vw, 40px) 64px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.admin-main > section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.admin-main > section[hidden] {
+  display: none;
+}
+.view-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.view-head h1 {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 36px);
+  text-transform: uppercase;
+}
+.view-head .hint {
+  margin-top: 4px;
+}
+
+@media (max-width: 880px) {
+  .admin-shell {
+    /* minmax(0, 1fr): sem isso a coluna cresce até a largura da barra de abas
+       e o painel inteiro fica mais largo que a tela do celular. */
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar {
+    min-width: 0;
+    position: sticky;
+    z-index: 20;
+    height: auto;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px var(--gutter);
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar .logo {
+    display: none;
+  }
+  .sidebar__nav {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sidebar__nav a {
+    white-space: nowrap;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .sidebar__footer {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0;
+  }
+  .admin-main {
+    padding-top: 20px;
+  }
+}
+
+/* ---------- Cartões de números ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+.stat {
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.stat__label {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.stat__value {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.stat--accent .stat__value {
+  color: var(--accent-strong);
+}
+.stat--warning .stat__value {
+  color: var(--warning);
+}
+
+/* ---------- Tabelas ---------- */
+.table-wrap {
+  overflow-x: auto;
+  margin: 0 -4px;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.table th,
+.table td {
+  padding: 12px 10px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.table th {
+  color: var(--text-muted);
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.table .muted {
+  display: block;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.table .strong {
+  font-weight: 600;
+}
+.table .note {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 12px;
+  white-space: pre-line;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.row-actions .btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.btn--danger {
+  background: transparent;
+  border-color: rgba(224, 89, 76, 0.5);
+  color: var(--danger);
+}
+.btn--danger:hover {
+  background: var(--danger-soft);
+}
+.btn--success {
+  background: var(--success);
+  color: #06180d;
+}
+.link {
+  color: var(--accent-strong);
+  text-decoration: none;
+}
+.link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Filtros ---------- */
+.filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(130px, 170px)) minmax(200px, 1fr);
+  gap: 14px;
+  align-items: end;
+}
+.filters__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .filters__search {
+    grid-column: 1 / -1;
+  }
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+@media (max-width: 900px) {
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Dias da semana nas configurações */
+.days-field {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.days-field legend {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  padding: 0;
+}
+.days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.days label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 14px;
+}
+.days input {
+  accent-color: var(--accent);
+}
+.check--inline {
+  align-items: center;
+  margin: 34px 0 0;
+  color: var(--text);
+}
+.check--inline input {
+  margin-top: 0;
+}
+
+/* ---------- Modal ---------- */
+.dialog {
+  width: min(560px, calc(100% - 32px));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+.dialog::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(2px);
+}
+.dialog .panel {
+  box-shadow: var(--shadow);
+}
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
