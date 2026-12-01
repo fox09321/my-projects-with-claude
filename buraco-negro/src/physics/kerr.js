@@ -107,6 +107,26 @@ const Kerr = (() => {
     };
   }
 
+  /**
+   * Fator de deslocamento espectral g = E_obs/E_em de um fóton (E∞ = 1, p_φ = b, p_r) emitido
+   * pelo gás do disco no raio r do plano equatorial: −p·u com p_μ = (−1, p_r, 0, b).
+   * Fora do ISCO o gás orbita em círculo (u^μ = u^t(1, 0, 0, Ω)); dentro, mergulha com E e L
+   * do ISCO. `Eobs` é a energia medida pela câmera (1 para um observador estático no infinito).
+   */
+  function diskRedshift(r, a, b, pr, Eobs = 1) {
+    const rI = iscoRadius(a);
+    let Eem;
+    if (r >= rI) {
+      const o = circularOrbit(r, a);
+      Eem = o.ut * (1 - o.Omega * b);
+    } else {
+      const isco = circularOrbit(rI, a);
+      const u = plungingVelocity(r, a, isco.E, isco.L);
+      Eem = u.ut - pr * u.ur - b * u.uphi;
+    }
+    return Eobs / Eem;
+  }
+
   /** Eficiência radiativa do disco fino: η = 1 − E_ISCO. */
   function radiativeEfficiency(a) {
     return 1 - circularOrbit(iscoRadius(a), a).E;
@@ -649,7 +669,7 @@ const Kerr = (() => {
   return {
     SI, MAX_SPIN, clampSpin,
     horizons, ergosphereRadius, iscoRadius, photonOrbitRadius, photonRegion, marginallyBoundRadius,
-    circularOrbit, radiativeEfficiency, plungingVelocity,
+    circularOrbit, radiativeEfficiency, plungingVelocity, diskRedshift,
     metric, photonFromZamo, zamoFromPhoton, boostCamToZamo, boostZamoToCam,
     derivs, rk4, stepSize, polarSwing, POLAR_CAP, captureRadius, carterQ, constraints, sphericalToCartesian, travelDirection, traceRay,
     novikovThorne, pageThorneIntegral,

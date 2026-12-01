@@ -72,7 +72,7 @@ leva a cena até lá com uma transição suave: a sombra se deforma continuament
 | Céu | pontos por hash (cintilavam) | estrelas com PSF e temperatura, **Via Láctea** procedural, grade celeste |
 | Extras | — | tour guiado, sombra teórica, dados físicos em SI, diagrama de trajetórias, modos de diagnóstico, 10 cenários com transições suaves, foto 4K |
 | Celular | — | versão dedicada |
-| Testes | — | **26 testes**: física, aplicação, GPU × CPU pixel a pixel, cache, navegador (desktop, mobile, foto e tour) |
+| Testes | — | **29 testes**: física, aplicação, GPU × CPU pixel a pixel (céu e disco), cache, navegador (desktop, mobile, foto e tour) |
 
 ---
 
@@ -173,6 +173,7 @@ npm run test:all  # tudo
 | Teste | O que garante |
 |---|---|
 | raios característicos, eficiência | ISCO = 6M (a=0), 1,237M (a=0,998), 9M (retrógrado); η = 5,72% e 32,1% |
+| órbitas circulares | `u·u = −1` e `E = −u_t`, `L = u_φ` coerentes para spins de −0,95 a 0,998; `g = √(1 − 3M/r)` para b = 0 |
 | Novikov–Thorne | forma fechada = **integral de Page–Thorne** calculada numericamente (razão 1,000000) |
 | vínculos e Carter | `(Δp_r)² − R` e `w² − U(u)` ficam em ~10⁻⁷ ao longo da integração |
 | Schwarzschild × Binet | deflexão igual à equação `u'' = −u + 3u²` integrada de forma independente |
@@ -183,6 +184,7 @@ npm run test:all  # tudo
 | cor | 6504 K ≈ branco, luminância ∝ T no regime de Rayleigh–Jeans |
 | aplicação | esquema de parâmetros consistente, cenários válidos, escala log inversível, formatação pt-BR, uniformes finitos em todos os cenários × qualidades |
 | **GPU × CPU** | o shader (float32) concorda com o integrador JS (float64) **pixel a pixel**: mediana 0,004°, zero divergências de captura em 30 720 pixels |
+| **GPU × CPU no disco** | raio do cruzamento e **fator de redshift g** do shader = `Kerr.diskRedshift` independente em JS: mediana ~10⁻⁷ (limite do float32), inclusive no gás em queda e com câmera em movimento |
 | cache × traçado | re-sombrear o G-buffer reproduz o traçado completo (diferença média < 0,1%) |
 | navegador | as duas versões carregam sem erros, refinam, respondem a arrastar/roda/teclado/**pinça multitoque** e rodam todos os cenários; a foto em alta resolução gera o PNG certo |
 

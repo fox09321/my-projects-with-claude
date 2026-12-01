@@ -111,6 +111,7 @@ void diskGeometry(float r, float pr, float w, float Ecam, float EF, out float g,
 
 float gFirst = -1.0;
 float orderFirst = -1.0;
+float rFirst = -1.0;
 
 void shadeDisk(float r, float ph, float t, float pr, float w, float Ecam, float EF, float order,
                inout vec3 acc, inout float trans) {
@@ -119,7 +120,7 @@ void shadeDisk(float r, float ph, float t, float pr, float w, float Ecam, float 
   diskGeometry(r, pr, w, Ecam, EF, g, cosi);
   vec3 I; float alpha;
   diskEmission(r, ph, t, g, cosi, I, alpha);
-  if (alpha > 0.02 && gFirst < 0.0) { gFirst = g; orderFirst = order; }
+  if (alpha > 0.02 && gFirst < 0.0) { gFirst = g; orderFirst = order; rFirst = r; }
   acc += trans * alpha * I;
   trans *= 1.0 - alpha;
 }
@@ -361,6 +362,11 @@ void main() {
                                 kf.x * ss * sp + y.x * dsd * sp + y.x * ss * cp * dphiF,
                                 kf.x * uu + y.x * kf.y));
   vec3 ddx = dFdx(skyDir), ddy = dFdy(skyDir);
+#if defined(DEBUG_DISK) && !defined(GBUFFER)
+  // Usado pelo teste GPU × CPU do disco: fator g, ordem e raio do primeiro cruzamento visível
+  fragColor = vec4(gFirst, orderFirst, rFirst, float(status));
+  return;
+#endif
 #if defined(DEBUG_OUTPUT) && !defined(GBUFFER)
   // Usado pelo teste GPU × CPU (tests/gpu-vs-cpu.test.mjs): direção no céu + estado do raio
   fragColor = vec4(skyDir, float(status) + float(steps) / 100000.0);

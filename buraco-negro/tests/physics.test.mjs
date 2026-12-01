@@ -48,6 +48,31 @@ test('órbita circular: E, L e velocidade local no ISCO de Schwarzschild', () =>
   assert.equal(Kerr.circularOrbit(2.9, 0), null, 'sem órbita circular dentro de r = 3M');
 });
 
+test('órbitas circulares de Kerr: u·u = −1 e Ω = u^φ/u^t para vários spins', () => {
+  for (const a of [-0.95, -0.3, 0, 0.5, 0.9, 0.998]) {
+    for (const k of [1.0, 1.3, 2, 5]) {
+      const r = k * Kerr.iscoRadius(a);
+      const o = Kerr.circularOrbit(r, a);
+      // métrica de Kerr no equador (Boyer–Lindquist, M = 1)
+      const gtt = -(1 - 2 / r), gtp = -2 * a / r, gpp = r * r + a * a + 2 * a * a / r;
+      close((gtt + 2 * gtp * o.Omega + gpp * o.Omega ** 2) * o.ut ** 2, -1, 1e-12, `a=${a}, r=${r.toFixed(3)}`);
+      // E = −u_t e L = u_φ coerentes com u^t e Ω
+      close(-(gtt + gtp * o.Omega) * o.ut, o.E, 1e-12, 'E');
+      close((gtp + gpp * o.Omega) * o.ut, o.L, 1e-12, 'L');
+    }
+  }
+});
+
+test('redshift do disco: fóton radial no infinito vê g = 1/u^t (efeito transversal + gravitacional)', () => {
+  // b = 0 (sem momento angular): só a dilatação temporal do gás contribui
+  for (const a of [0, 0.7]) {
+    const r = 10;
+    close(Kerr.diskRedshift(r, a, 0, 0), 1 / Kerr.circularOrbit(r, a).ut, 1e-12);
+  }
+  // Schwarzschild: 1/u^t = √(1 − 3M/r)
+  close(Kerr.diskRedshift(6, 0, 0, 0), Math.sqrt(1 - 3 / 6), 1e-12);
+});
+
 test('gás em queda: quadrivelocidade normalizada e contínua no ISCO', () => {
   for (const a of [0, 0.7, -0.5]) {
     const rI = Kerr.iscoRadius(a);
