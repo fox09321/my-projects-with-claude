@@ -346,11 +346,7 @@ class BlackHoleApp {
 
     const up = e => {
       if (!pointers.delete(e.pointerId)) return;
-      pinch = 0;
-      if (pointers.size === 1) {
-        const [a] = [...pointers.values()];
-        void a; // continua arrastando com o dedo restante
-      }
+      pinch = 0; // com um dedo restante, o arrasto continua normalmente
       if (pointers.size === 0) {
         this.dragging = false;
         if (performance.now() - lastMoveT > 80) this.vel = { az: 0, el: 0 };

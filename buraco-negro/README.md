@@ -65,7 +65,7 @@ O estado completo vai para a URL (`#spin=0.95&elev=4…`). O botão 🔗 copia u
 | Céu | pontos por hash (cintilavam) | estrelas com PSF e temperatura, **Via Láctea** procedural, grade celeste |
 | Extras | — | sombra teórica, dados físicos em SI, diagrama de trajetórias, modos de diagnóstico, 10 cenários, foto 4K |
 | Celular | — | versão dedicada |
-| Testes | — | **19 testes**: física, GPU × CPU pixel a pixel, cache, navegador (desktop, mobile e foto) |
+| Testes | — | **25 testes**: física, aplicação, GPU × CPU pixel a pixel, cache, navegador (desktop, mobile e foto) |
 
 ---
 
@@ -158,7 +158,7 @@ para a fração de Eddington dada e **tamanho angular da sombra** visto da Terra
 ## Validação
 
 ```bash
-npm test          # física (Node puro, < 1 s)
+npm test          # física e camada de aplicação (Node puro, < 1 s)
 npm run test:gpu  # GPU × CPU, cache e navegador (requer Playwright + Chromium)
 npm run test:all  # tudo
 ```
@@ -174,6 +174,7 @@ npm run test:all  # tudo
 | passagem pelo polo | grande círculo preservado e direção contínua através de `b = 0` |
 | grandezas em SI | T_Hawking(1 M☉) = 6,17×10⁻⁸ K, L_Edd, sombra de M87* |
 | cor | 6504 K ≈ branco, luminância ∝ T no regime de Rayleigh–Jeans |
+| aplicação | esquema de parâmetros consistente, cenários válidos, escala log inversível, formatação pt-BR, uniformes finitos em todos os cenários × qualidades |
 | **GPU × CPU** | o shader (float32) concorda com o integrador JS (float64) **pixel a pixel**: mediana 0,004°, zero divergências de captura em 30 720 pixels |
 | cache × traçado | re-sombrear o G-buffer reproduz o traçado completo (diferença média < 0,1%) |
 | navegador | as duas versões carregam sem erros, refinam, respondem a arrastar/roda/teclado/**pinça multitoque** e rodam todos os cenários; a foto em alta resolução gera o PNG certo |

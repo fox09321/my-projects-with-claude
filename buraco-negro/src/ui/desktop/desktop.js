@@ -61,13 +61,23 @@
   $('#expand').innerHTML = ICONS('chevron');
   // Em telas largas, o centro óptico vai para o meio da área livre entre os painéis
   const uiHidden = () => document.body.classList.contains('ui-hidden');
+  const clamp = v => Math.min(Math.max(v, 0.25), 0.75);
   const updateCenter = () => {
-    const W = innerWidth;
-    if (W <= 900 || uiHidden()) { app.setViewCenter(0.5, 0.5); return; }
-    const left = document.body.classList.contains('panel-hidden') ? 0 : $('#panel').getBoundingClientRect().right;
+    const W = innerWidth, H = innerHeight;
+    if (uiHidden()) { app.setViewCenter(0.5, 0.5); return; }
+    const panelOpen = !document.body.classList.contains('panel-hidden');
+    const pr = $('#panel').getBoundingClientRect();
+    if (W <= 620) {
+      // painel no topo e barra embaixo: centraliza na faixa vertical livre (y para cima no GL)
+      const top = panelOpen ? pr.bottom : 0, bottom = H - 70;
+      app.setViewCenter(0.5, clamp(1 - (top + bottom) / 2 / H));
+      return;
+    }
+    const left = panelOpen ? pr.right : 0;
     const data = $('#data');
-    const right = data.hidden ? W : data.getBoundingClientRect().left;
-    app.setViewCenter(Math.min(Math.max((left + right) / 2 / W, 0.25), 0.75), 0.5);
+    // até 900 px o painel de dados vira folha inferior: não limita a largura livre
+    const right = data.hidden || W <= 900 ? W : data.getBoundingClientRect().left;
+    app.setViewCenter(clamp((left + right) / 2 / W), 0.5);
   };
   window.addEventListener('resize', updateCenter);
   const setPanel = open => {

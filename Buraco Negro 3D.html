@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  ARQUIVO GERADO por buraco-negro/build.mjs (2026-12-01, 43c35c1).
+  ARQUIVO GERADO por buraco-negro/build.mjs (2026-12-01, 1fd77fc).
   Não edite aqui: altere os fontes em buraco-negro/src e rode "npm run build".
 -->
 <html lang="pt-BR">
@@ -302,7 +302,11 @@ body.ui-hidden .panel { transform: translateX(calc(-100% - 24px)); }
   .hud { display: none; }
 }
 @media (max-width: 620px) {
-  .panel { width: auto; right: 14px; bottom: auto; max-height: 60vh; }
+  .panel { width: auto; right: 14px; bottom: auto; max-height: 56vh; }
+  .toolbar { top: auto; bottom: 14px; right: auto; left: 50%; transform: translateX(-50%);
+    max-width: calc(100vw - 28px); overflow-x: auto; scrollbar-width: none; }
+  .data-panel { bottom: 76px; max-height: 48vh; }
+  .toast { bottom: 80px; }
   .hint { display: none; }
 }
 
@@ -2662,11 +2666,7 @@ class BlackHoleApp {
 
     const up = e => {
       if (!pointers.delete(e.pointerId)) return;
-      pinch = 0;
-      if (pointers.size === 1) {
-        const [a] = [...pointers.values()];
-        void a; // continua arrastando com o dedo restante
-      }
+      pinch = 0; // com um dedo restante, o arrasto continua normalmente
       if (pointers.size === 0) {
         this.dragging = false;
         if (performance.now() - lastMoveT > 80) this.vel = { az: 0, el: 0 };
@@ -3174,13 +3174,23 @@ const OrbitPlot = (() => {
   $('#expand').innerHTML = ICONS('chevron');
   // Em telas largas, o centro óptico vai para o meio da área livre entre os painéis
   const uiHidden = () => document.body.classList.contains('ui-hidden');
+  const clamp = v => Math.min(Math.max(v, 0.25), 0.75);
   const updateCenter = () => {
-    const W = innerWidth;
-    if (W <= 900 || uiHidden()) { app.setViewCenter(0.5, 0.5); return; }
-    const left = document.body.classList.contains('panel-hidden') ? 0 : $('#panel').getBoundingClientRect().right;
+    const W = innerWidth, H = innerHeight;
+    if (uiHidden()) { app.setViewCenter(0.5, 0.5); return; }
+    const panelOpen = !document.body.classList.contains('panel-hidden');
+    const pr = $('#panel').getBoundingClientRect();
+    if (W <= 620) {
+      // painel no topo e barra embaixo: centraliza na faixa vertical livre (y para cima no GL)
+      const top = panelOpen ? pr.bottom : 0, bottom = H - 70;
+      app.setViewCenter(0.5, clamp(1 - (top + bottom) / 2 / H));
+      return;
+    }
+    const left = panelOpen ? pr.right : 0;
     const data = $('#data');
-    const right = data.hidden ? W : data.getBoundingClientRect().left;
-    app.setViewCenter(Math.min(Math.max((left + right) / 2 / W, 0.25), 0.75), 0.5);
+    // até 900 px o painel de dados vira folha inferior: não limita a largura livre
+    const right = data.hidden || W <= 900 ? W : data.getBoundingClientRect().left;
+    app.setViewCenter(clamp((left + right) / 2 / W), 0.5);
   };
   window.addEventListener('resize', updateCenter);
   const setPanel = open => {
