@@ -67,6 +67,11 @@ const Scene = (() => {
       uOctaves: q.octaves,
       uTime: time,
       uFlowPeriod: Math.PI * (Math.pow(D.rIsco, 1.5) + a),
+      // ponto quente: raio em múltiplos do ISCO, Ω kepleriana exata de Kerr nesse raio
+      uSpot: P.hotspot ? (() => {
+        const rs = Math.min(P.spotRadius * D.rIsco, Math.max(P.rOut, D.rIsco + 0.5) * 0.9);
+        return [1, rs, 1 / (Math.pow(rs, 1.5) + a), 0];
+      })() : [0, 0, 0, 0],
       uSky: SKY[P.sky] ?? 1,
       uSkyBright: P.skyBright,
       uFlags: flags,

@@ -16,8 +16,8 @@ const PRESETS = [
     values: { spin: 0.94, elev: 73, dist: 40, fov: 32, massSolar: 6.5e9, distancePc: 16.8e6, eddington: 1e-5, tPeak: 9000, rOut: 18 },
   },
   {
-    id: 'sgra', label: 'Sagitário A*', desc: 'O buraco negro no centro da Via Láctea: 4,3 milhões de massas solares a 8,2 kpc. Sombra com ~52 μas vista da Terra.',
-    values: { spin: 0.5, elev: 40, dist: 36, fov: 36, massSolar: 4.3e6, distancePc: 8180, eddington: 1e-7, tPeak: 7500, rOut: 16 },
+    id: 'sgra', label: 'Sagitário A*', desc: 'O buraco negro no centro da Via Láctea: 4,3 milhões de massas solares a 8,2 kpc, sombra com ~52 μas vista da Terra. Com um ponto quente orbitando, como os flares observados pelo GRAVITY.',
+    values: { spin: 0.5, elev: 40, dist: 36, fov: 36, massSolar: 4.3e6, distancePc: 8180, eddington: 1e-7, tPeak: 7500, rOut: 16, hotspot: true, spotRadius: 1.8 },
   },
   {
     id: 'schw', label: 'Schwarzschild (a = 0)', desc: 'Buraco negro sem rotação: sombra perfeitamente circular de raio √27 M e ISCO em 6 M.',

@@ -23,7 +23,7 @@
  * BlackbodyColor (src/physics/color.js).
  */
 // Uniformes que só afetam a emissão do disco: mudá-los não invalida o cache de geodésicas
-const SHADE_ONLY_UNIFORMS = new Set(['uTime', 'uTPeak', 'uLogYNorm', 'uTurb', 'uOpacity', 'uProfile', 'uOctaves']);
+const SHADE_ONLY_UNIFORMS = new Set(['uTime', 'uTPeak', 'uLogYNorm', 'uTurb', 'uOpacity', 'uProfile', 'uOctaves', 'uSpot']);
 
 class BlackHoleRenderer {
   constructor(canvas, options = {}) {

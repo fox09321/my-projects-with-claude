@@ -140,7 +140,10 @@ brilho visível cresce exponencialmente com `g` em discos frios (regime de Wien)
 linearmente em discos muito quentes (Rayleigh–Jeans).
 
 O tempo de viagem da luz (`dt/dσ`) é integrado junto, então cada parte do disco aparece no
-instante em que emitiu a luz, com o atraso de Shapiro incluído. A turbulência é um ruído periódico em
+instante em que emitiu a luz, com o atraso de Shapiro incluído. Isso fica visível com o **ponto
+quente** opcional, uma mancha em órbita kepleriana como os flares de Sagitário A* observados pelo
+GRAVITY em 2018: a imagem primária e a secundária mostram fases diferentes da órbita, e o
+Doppler faz o ponto brilhar quando vem em nossa direção. A turbulência é um ruído periódico em
 `(ln r, φ_comóvel)`, animado com um *flow map* de duas fases que segue `Ω(r)` sem enrolar indefinidamente.
 
 ### Sombra teórica

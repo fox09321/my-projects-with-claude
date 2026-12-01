@@ -26,6 +26,8 @@ uniform int   uOctaves;
 uniform float uTime;       // tempo coordenado (em M) — anima o disco
 uniform float uFlowPeriod; // período do mapa de fluxo (rotação diferencial sem enrolar)
 
+uniform vec4  uSpot;       // ponto quente: (ligado, raio r_s, Ω_s, fase inicial)
+
 float gA, gA2;             // spin e spin² (globais, atribuídos no main)
 
 // -----------------------------------------------------------------------------
@@ -173,6 +175,21 @@ void diskEmission(float r, float ph, float t, float g, float cosi, out vec3 I, o
 
   float tex = diskTexture(r, ph, uTime + t, diskOmega(r));
   float clump = mix(1.0, 0.12 + 1.75 * tex * tex, uTurb);
+
+  // Ponto quente em órbita kepleriana (flare): posição na fase do INSTANTE DE EMISSÃO
+  // (uTime + t, com t < 0 = atraso da luz), por isso a imagem primária e a secundária
+  // mostram fases diferentes da órbita.
+  float spot = 0.0;
+  if (uSpot.x > 0.5) {
+    float dph = ph - (uSpot.w + uSpot.z * (uTime + t));
+    dph -= TAU * floor(dph / TAU + 0.5);                 // menor arco em (−π, π]
+    float dr = r - uSpot.y, ds = uSpot.y * dph;
+    float sig = 0.12 * uSpot.y + 0.3;                    // tamanho ~ 12% do raio da órbita
+    spot = exp(-0.5 * (dr * dr + ds * ds) / (sig * sig));
+    T *= 1.0 + 0.9 * spot;                               // mais quente → mais azul e brilhante
+    dens = max(dens, spot);
+    clump = mix(clump, 1.0, spot);
+  }
   // Profundidade óptica ao longo da linha de visada inclinada: τ ∝ 1/|cos i|
   float tau = uOpacity * 7.0 * dens * mix(1.0, 0.25 + 1.5 * tex, uTurb) / max(cosi, 0.06);
   alpha = 1.0 - exp(-tau);
