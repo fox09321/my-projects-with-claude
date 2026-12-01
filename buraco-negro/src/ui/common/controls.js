@@ -98,6 +98,10 @@ const DataPanel = {
     const band = wienNm < 10 ? 'raios X' : wienNm < 120 ? 'ultravioleta extremo' : wienNm < 380 ? 'ultravioleta' : wienNm < 750 ? 'visível' : 'infravermelho';
     const tPhys = Math.min(Math.max(d.Tmax, 1800), 60000);
     container.innerHTML = `
+      <figure class="orbit-fig">
+        <canvas class="orbit-plot" aria-label="Trajetórias de fótons no plano equatorial"></canvas>
+        <figcaption>Luz no plano equatorial, chegando da esquerda. Com rotação, os raios prógrados (por baixo) chegam mais perto antes de serem capturados: é o arrasto de referenciais.</figcaption>
+      </figure>
       <table class="data-table">
         ${sec('Geometria', [
           row('Horizonte de eventos r₊', `${M(d.rPlus)} = ${L(d.rPlus)}`, 'M + √(M² − a²)'),
@@ -138,5 +142,7 @@ const DataPanel = {
         <button type="button" class="btn btn-ghost" data-act="tphys">Usar T física no disco (${Fmt.num(Math.round(tPhys), 0)} K)</button>
       </div>`;
     container.querySelector('[data-act="tphys"]').addEventListener('click', () => app.set('tPeak', tPhys));
+    const plot = container.querySelector('.orbit-plot');
+    requestAnimationFrame(() => OrbitPlot.draw(plot, d.a));
   },
 };

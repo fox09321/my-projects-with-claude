@@ -59,12 +59,15 @@
   // ---------------- painel recolhível ----------------
   $('#collapse').innerHTML = ICONS('chevron');
   $('#expand').innerHTML = ICONS('chevron');
-  // Com o painel aberto em telas largas, o centro óptico vai para o meio da área livre
-  const panelOpen = () => !document.body.classList.contains('panel-hidden') && !document.body.classList.contains('ui-hidden');
+  // Em telas largas, o centro óptico vai para o meio da área livre entre os painéis
+  const uiHidden = () => document.body.classList.contains('ui-hidden');
   const updateCenter = () => {
     const W = innerWidth;
-    const w = $('#panel').getBoundingClientRect().width + 14;
-    app.setViewCenter(panelOpen() && W > 900 ? 0.5 + w / (2 * W) : 0.5, 0.5);
+    if (W <= 900 || uiHidden()) { app.setViewCenter(0.5, 0.5); return; }
+    const left = document.body.classList.contains('panel-hidden') ? 0 : $('#panel').getBoundingClientRect().right;
+    const data = $('#data');
+    const right = data.hidden ? W : data.getBoundingClientRect().left;
+    app.setViewCenter(Math.min(Math.max((left + right) / 2 / W, 0.25), 0.75), 0.5);
   };
   window.addEventListener('resize', updateCenter);
   const setPanel = open => {
@@ -117,6 +120,7 @@
     store.set('data', !el.hidden);
     if (!el.hidden && lastData) DataPanel.render($('#data-body'), lastData, app);
     refreshTools();
+    updateCenter();
   }
   $('#data-close').innerHTML = ICONS('close');
   $('#data-close').addEventListener('click', () => toggleData(false));

@@ -130,6 +130,11 @@ select option { background: #151824; color: var(--fg); }
 .preset[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: #fff; }
 .preset-desc { font-size: 0.78rem; line-height: 1.5; color: var(--fg-dim); margin: 8px 2px 0; min-height: 1.5em; }
 
+/* ---------- diagrama de trajetórias ---------- */
+.orbit-fig { margin: 0 0 6px; }
+.orbit-plot { display: block; width: 100%; aspect-ratio: 1 / 0.82; border-radius: 12px; background: radial-gradient(circle at 50% 50%, #0d1020, #05060c 70%); border: 1px solid var(--line); }
+.orbit-fig figcaption { margin-top: 6px; font-size: 0.74rem; line-height: 1.45; color: var(--fg-dim); }
+
 /* ---------- tabela de dados ---------- */
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
 .data-table tr.sec th { padding: 14px 0 6px; font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); text-align: left; font-weight: 650; }
