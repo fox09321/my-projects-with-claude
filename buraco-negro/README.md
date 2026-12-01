@@ -244,7 +244,9 @@ Decisões de projeto:
   - Mudanças de pós-processamento (exposição, bloom, tone mapping) só recompõem a imagem.
   - *Adaptação*: se nem a resolução mínima alcança o tempo de quadro, a qualidade desce um nível sozinha; refinamento e cache têm teto de pixels (monitores 4K, celulares).
   - *Foto*: 4K fora da tela, em tiles com orçamento de tempo (a página não trava), composta num alvo RGBA8 e lida com `readPixels`.
-- **Robustez:** perda de contexto WebGL (comum no celular) é tratada, a compilação de shaders é assíncrona (`KHR_parallel_shader_compile`), há fallback sem float e as pausas usam `visibilitychange`.
+- **Abertura rápida:** a tabela de cor (Planck × CIE) é pré-calculada no build e embutida em base64, e os shaders do cache compilam só depois da primeira imagem (inicialização do renderer: 143 ms → 31 ms).
+- **Medir antes de otimizar:** o céu custa só ~6% do shader e a integração domina. As tolerâncias de passo foram calibradas comparando imagens: −26% de tempo com diferença de ~10⁻⁵ na luminância.
+- **Robustez:** a perda de contexto WebGL (comum no celular) é recuperada sozinha (e testada), a compilação de shaders é assíncrona (`KHR_parallel_shader_compile`), há fallback sem float e as pausas usam `visibilitychange`.
 
 ## Desenvolvimento
 
