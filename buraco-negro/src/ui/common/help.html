@@ -1,0 +1,36 @@
+<h3>O que você está vendo</h3>
+<ul>
+  <li><b>Sombra</b> — a região escura central não é o horizonte em si, e sim o conjunto de direções cujos raios de luz, traçados para trás, caem no buraco negro. Para Schwarzschild ela tem raio angular <code>√27 M</code> (≈ 2,6 vezes o horizonte); com rotação fica achatada de um lado.</li>
+  <li><b>Anel de fótons</b> — a borda fina e brilhante da sombra: luz que deu uma ou mais voltas em torno do buraco antes de escapar.</li>
+  <li><b>Disco "por cima" e "por baixo"</b> — a parte de trás do disco é vista curvada por cima da sombra (imagem direta lenteada) e também por baixo (imagem secundária, luz que passou sob o buraco).</li>
+  <li><b>Assimetria</b> — o gás orbita a até ~0,6c. O lado que se aproxima fica mais azul e muito mais brilhante (beaming relativístico); o outro, avermelhado e fraco.</li>
+</ul>
+
+<h3>Como cada pixel é calculado</h3>
+<p>Para cada pixel um raio de luz é integrado <b>para trás no tempo</b>, da câmera até a fonte, seguindo a geodésica nula exata da <b>métrica de Kerr</b> em coordenadas de Boyer–Lindquist. Com energia no infinito <code>E = 1</code>, momento angular axial <code>b = p_φ</code> e constante de Carter <code>Q</code>, o vínculo nulo separa em</p>
+<span class="eq">(Δ p_r)² = R(r) = [r² + a² − ab]² − Δ[Q + (b − a)²],   Δ = r² − 2Mr + a²</span>
+<p>No <b>tempo de Mino</b> σ (<code>dλ = Σ dσ</code>) as equações radial e polar desacoplam. Para a parte polar usamos <code>u = cos θ</code>, que transforma a equação num oscilador anarmônico sem singularidade nos polos:</p>
+<span class="eq">d²u/dσ² = −(Q + b² − a²) u − 2a² u³</span>
+<p>A integração é RK4 com passo adaptativo (limita a variação de ln r e dos ângulos por passo) e nunca avança mais que metade da distância restante até o horizonte. A câmera é um observador <b>ZAMO</b> (momento angular nulo), opcionalmente com velocidade própria — aplicamos um boost de Lorentz e obtemos aberração relativística.</p>
+
+<h3>O disco de acreção</h3>
+<p>Disco fino no plano equatorial com gás em órbita circular de Kerr: <code>Ω = 1/(r^{3/2} + a)</code>. O fator de deslocamento espectral é exato:</p>
+<span class="eq">g = ν_obs/ν_em = E_câmera / (−p·u_gás) = E_câmera / [u^t (1 − Ω b)]</span>
+<p>Ele inclui de uma só vez o Doppler, o redshift gravitacional e o arrasto de referenciais. Os efeitos podem ser separados nos interruptores usando o observador ZAMO no ponto de emissão. Dentro do ISCO o gás mergulha numa geodésica com a energia e o momento angular do ISCO.</p>
+<p>A temperatura segue o fluxo de <b>Novikov–Thorne</b> (Page &amp; Thorne 1974), que se anula no ISCO por não haver torque ali; <code>T ∝ F^{1/4}</code>. Como <code>I_ν/ν³</code> é invariante, um corpo negro a temperatura T visto com fator g é exatamente um corpo negro a <code>g·T</code>. A cor vem da integração do espectro de Planck contra as funções de correspondência de cor CIE 1931, convertida para sRGB — por isso o brilho visível cresce exponencialmente com g em discos frios e só linearmente em discos muito quentes.</p>
+<p>O tempo de viagem da luz é integrado junto (<code>dt/dσ</code>), então cada parte do disco aparece no instante em que emitiu a luz que chega agora (atraso de Shapiro incluído).</p>
+
+<h3>Como saber se está certo</h3>
+<ul>
+  <li>Ative <b>Contorno teórico da sombra</b>: a curva tracejada é calculada analiticamente a partir das órbitas esféricas de fótons (Bardeen 1973), para a câmera a distância finita. Ela deve coincidir com a borda da sombra traçada pelo shader.</li>
+  <li>O projeto tem testes automatizados (<code>npm test</code>) que verificam: raios 1% dentro do contorno são capturados e 1% fora escapam; conservação dos vínculos e da constante de Carter; deflexão de Schwarzschild igual à da equação de Binet; fluxo de Novikov–Thorne em forma fechada igual à integral de Page–Thorne; valores conhecidos (ISCO, eficiência, temperatura de Hawking, sombra de M87*).</li>
+  <li>Os modos de visualização mostram o fator g, a ordem de cada imagem e o custo da integração por pixel.</li>
+</ul>
+
+<h3>Limitações honestas</h3>
+<ul>
+  <li>Disco geometricamente fino e opticamente espesso; sem transporte radiativo volumétrico, coroa, jatos ou polarização.</li>
+  <li>A turbulência e a emissão do gás em queda são artísticas (a dinâmica e o redshift são exatos).</li>
+  <li>A órbita "de Kepler" da câmera usa a fórmula equatorial; fora do plano é uma aproximação.</li>
+  <li>Cores fora do gamut sRGB (abaixo de ~2000 K) são cortadas.</li>
+</ul>

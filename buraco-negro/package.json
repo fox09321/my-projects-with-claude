@@ -1,0 +1,16 @@
+{
+  "name": "buraco-negro",
+  "version": "2.0.0",
+  "description": "Simulador de buraco negro de Kerr em WebGL2: geodésicas nulas exatas, disco de Novikov–Thorne, redshift relativístico e lente gravitacional. Versões desktop e mobile em arquivo único.",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "test": "node --test tests/physics.test.mjs",
+    "test:gpu": "node --test tests/gpu-vs-cpu.test.mjs tests/browser.test.mjs",
+    "test:all": "node --test tests/"
+  },
+  "engines": { "node": ">=18" },
+  "devDependencies": {},
+  "license": "MIT"
+}

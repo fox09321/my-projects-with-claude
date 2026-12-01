@@ -1,0 +1,99 @@
+// Teste GPU × CPU: o shader (float32, na GPU) deve concordar com o integrador de referência
+// em JS (float64) pixel a pixel. Requer Playwright + Chromium:  npm run test:gpu
+//
+// Foi este teste que revelou que sin/cos de GPU (erro ~1e-4) quebravam o vínculo polar na
+// condição inicial e criavam uma costura no eixo da imagem.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const rd = f => readFileSync(path.join(root, f), 'utf8');
+
+import { createRequire } from 'node:module';
+
+// Playwright é opcional: instalação local (npm i -D playwright) ou global via NODE_PATH
+let playwright = null;
+try { playwright = await import('playwright'); } catch (_) {
+  try { playwright = createRequire(import.meta.url)('playwright'); } catch (_) { /* ausente: teste pulado */ }
+}
+
+const CONFIGS = [
+  { name: 'padrão (a=0,9, 8°)', P: {} },
+  { name: 'Kerr extremo de perfil', P: { spin: 0.998, elev: 0.5, fov: 34 } },
+  { name: 'retrógrado visto de cima', P: { spin: -0.7, elev: 45, dist: 20 } },
+  { name: 'câmera a 3° do polo', P: { spin: 0.5, elev: 87, fov: 60 } },
+  { name: 'câmera em órbita (aberração)', P: { spin: 0.9, elev: 6, dist: 7, fov: 95, camVel: 0.45 } },
+];
+
+test('GPU × CPU: direções no céu e captura concordam', { skip: !playwright && 'playwright não instalado' }, async () => {
+  const browser = await playwright.chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<canvas id="c" width="4" height="4"></canvas>');
+    for (const f of ['src/physics/kerr.js', 'src/physics/color.js', 'src/app/params.js', 'src/app/scene.js']) {
+      await page.addScriptTag({ content: rd(f).replace(/^const (\w+) =/m, 'window.$1 =') });
+    }
+    const frag = rd('src/render/shaders/trace.frag.glsl').replace('#version 300 es', '#version 300 es\n#define DEBUG_OUTPUT 1');
+    for (const cfg of CONFIGS) {
+      const r = await page.evaluate(({ vert, frag, cfg }) => {
+        const W = 96, H = 64;
+        const gl = document.getElementById('c').getContext('webgl2');
+        if (!gl.getExtension('EXT_color_buffer_float')) return { error: 'sem EXT_color_buffer_float' };
+        const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+        const p = gl.createProgram();
+        gl.attachShader(p, sh(gl.VERTEX_SHADER, vert)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, frag));
+        gl.bindAttribLocation(p, 0, 'aPos'); gl.linkProgram(p); gl.useProgram(p);
+        gl.bindVertexArray(gl.createVertexArray());
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, W, H, 0, gl.RGBA, gl.FLOAT, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        const P = {}; for (const q of PARAMS) if ('def' in q) P[q.id] = q.def;
+        Object.assign(P, { disk: false, animate: false }, cfg.P);
+        const U = Scene.traceUniforms(P, 0, QUALITY.medium);
+        Object.assign(U, { uRes: [W, H], uJitter: [0, 0], uPixAng: 2 * U.uTanHalf / Math.min(W, H) });
+        const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < n; i++) {
+          const info = gl.getActiveUniform(p, i), loc = gl.getUniformLocation(p, info.name), v = U[info.name];
+          if (v === undefined) continue;
+          ({ [gl.FLOAT]: () => gl.uniform1f(loc, v), [gl.FLOAT_VEC2]: () => gl.uniform2fv(loc, v), [gl.FLOAT_VEC3]: () => gl.uniform3fv(loc, v),
+             [gl.FLOAT_VEC4]: () => gl.uniform4fv(loc, v) }[info.type] || (() => gl.uniform1i(loc, v)))();
+        }
+        gl.viewport(0, 0, W, H);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        const px = new Float32Array(W * H * 4);
+        gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, px);
+        const errs = []; let statusMismatch = 0, total = 0;
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+          const k = (j * W + i) * 4;
+          const pp = [(i + 0.5 - W / 2) / (Math.min(W, H) / 2), (j + 0.5 - H / 2) / (Math.min(W, H) / 2)];
+          const d = [-1, -U.uTanHalf * pp[1], U.uTanHalf * pp[0]], dn = Math.hypot(...d);
+          const ref = Kerr.traceRay({ a: U.uSpin, rObs: U.uCamPos[0], thObs: U.uCamPos[1], phObs: U.uCamPos[2],
+            nCam: d.map(x => x / dn), vCam: U.uCamVel, eps: U.uEps, rEsc: U.uREsc, maxSteps: U.uMaxSteps });
+          const gpuEscaped = Math.floor(px[k + 3]) === 2;
+          total++;
+          if (gpuEscaped !== (ref.status === 'escaped')) { statusMismatch++; continue; }
+          if (!gpuEscaped) continue;
+          const g = [px[k], px[k + 1], px[k + 2]];
+          errs.push(Math.acos(Math.min(1, g[0] * ref.dir[0] + g[1] * ref.dir[1] + g[2] * ref.dir[2])) * 180 / Math.PI);
+        }
+        errs.sort((a, b) => a - b);
+        return { median: errs[errs.length >> 1], p99: errs[Math.floor(errs.length * 0.99)], max: errs[errs.length - 1], statusMismatch, total, n: errs.length };
+      }, { vert: rd('src/render/shaders/fullscreen.vert.glsl'), frag, cfg });
+      assert.ok(!r.error, r.error);
+      const msg = `${cfg.name}: mediana ${r.median.toFixed(4)}°, p99 ${r.p99.toFixed(3)}°, máx ${r.max.toFixed(2)}°, status divergente ${r.statusMismatch}/${r.total}`;
+      console.log('  ' + msg);
+      assert.ok(r.median < 0.01, msg);
+      assert.ok(r.p99 < 0.25, msg);                       // raios caóticos rente ao anel de fótons podem divergir
+      assert.ok(r.statusMismatch / r.total < 0.01, msg);
+    }
+  } finally {
+    await browser.close();
+  }
+});

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!--@BANNER-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#020308">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Buraco Negro">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="Buraco negro de Kerr para celular: geodésicas exatas, disco de acreção relativístico e lente gravitacional, com toque, pinça e giroscópio.">
+<title>Buraco Negro — Mobile</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='.42' stop-color='%23000'/%3E%3Cstop offset='.5' stop-color='%23ffd28a'/%3E%3Cstop offset='.62' stop-color='%23ff7a1a'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='31' fill='url(%23g)'/%3E%3C/svg%3E">
+<style>
+/*@CSS*/
+</style>
+</head>
+<body class="mobile">
+<canvas id="gl" aria-label="Visualização interativa do buraco negro. Arraste com um dedo para orbitar e use pinça para aproximar."></canvas>
+<canvas id="overlay" aria-hidden="true"></canvas>
+
+<header class="topbar">
+  <div class="title">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>Buraco Negro</h1>
+      <span id="chip" class="chip">iniciando…</span>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="btn-shot" class="round-btn" type="button" aria-label="Salvar ou compartilhar imagem"></button>
+    <button id="btn-full" class="round-btn" type="button" aria-label="Tela cheia" hidden></button>
+    <button id="btn-help" class="round-btn" type="button" aria-label="Sobre a física"></button>
+  </div>
+</header>
+<div class="progress" aria-hidden="true"><div id="progress"></div></div>
+
+<div id="hint" class="hint">Arraste para orbitar · pinça para aproximar · toque duplo centraliza</div>
+
+<nav id="dock" class="dock" aria-label="Menu principal">
+  <button type="button" data-sheet="presets"><span class="i" data-icon="star"></span><span>Cenários</span></button>
+  <button type="button" data-sheet="controls"><span class="i" data-icon="sliders"></span><span>Ajustes</span></button>
+  <button type="button" data-sheet="data"><span class="i" data-icon="data"></span><span>Dados</span></button>
+  <button type="button" id="btn-anim" aria-pressed="false"><span class="i" data-icon="pause"></span><span>Animar</span></button>
+  <button type="button" id="btn-gyro" aria-pressed="false"><span class="i" data-icon="gyro"></span><span>Inclinar</span></button>
+</nav>
+
+<section id="sheet" class="sheet" aria-hidden="true" aria-labelledby="sheet-title" role="dialog">
+  <div class="sheet-grab" id="sheet-grab" aria-hidden="true"><span></span></div>
+  <header class="sheet-head">
+    <h2 id="sheet-title">Ajustes</h2>
+    <button id="sheet-close" class="round-btn small" type="button" aria-label="Fechar"></button>
+  </header>
+  <div id="tabs" class="tabs" role="tablist" hidden></div>
+  <div id="sheet-body" class="sheet-body"></div>
+</section>
+
+<div id="loading" class="loading">
+  <div class="loader-ring" aria-hidden="true"></div>
+  <p id="loading-text">Compilando shaders…<br><small>na primeira vez pode levar alguns segundos</small></p>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<dialog id="help" class="help-dialog" aria-labelledby="help-title">
+  <header><h2 id="help-title">Sobre a física</h2><button class="icon-btn" type="button" data-close aria-label="Fechar"></button></header>
+  <div class="help-body">
+    <h3>Gestos</h3>
+    <table>
+      <tr><td><b>1 dedo</b></td><td>orbitar a câmera (com inércia)</td></tr>
+      <tr><td><b>Pinça</b></td><td>aproximar / afastar</td></tr>
+      <tr><td><b>Toque duplo</b></td><td>restaurar a vista</td></tr>
+      <tr><td><b>Inclinar</b></td><td>com o modo giroscópio ligado, incline o aparelho para orbitar</td></tr>
+    </table>
+    <p><a href="Buraco%20Negro%203D.html" class="desk-link">Abrir a versão para computador →</a></p>
+    <!--@HELP-->
+  </div>
+</dialog>
+
+<script>
+/*@JS*/
+</script>
+</body>
+</html>

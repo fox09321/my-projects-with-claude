@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!--@BANNER-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#020308">
+<meta name="description" content="Simulador de buraco negro de Kerr: traçado exato de geodésicas, disco de Novikov–Thorne, redshift relativístico e lente gravitacional em WebGL2.">
+<title>Buraco Negro 3D — Kerr</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='.42' stop-color='%23000'/%3E%3Cstop offset='.5' stop-color='%23ffd28a'/%3E%3Cstop offset='.62' stop-color='%23ff7a1a'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='31' fill='url(%23g)'/%3E%3C/svg%3E">
+<style>
+/*@CSS*/
+</style>
+</head>
+<body class="desktop">
+<canvas id="gl" aria-label="Visualização interativa do buraco negro. Arraste para orbitar e role para aproximar."></canvas>
+<canvas id="overlay" aria-hidden="true"></canvas>
+
+<aside id="panel" class="panel glass" aria-label="Controles">
+  <header class="panel-head">
+    <span class="logo" aria-hidden="true"></span>
+    <div class="brand">
+      <h1>Buraco Negro</h1>
+      <p>Métrica de Kerr · geodésicas exatas</p>
+    </div>
+    <button id="collapse" class="icon-btn" type="button" title="Recolher painel (H)" aria-label="Recolher painel"></button>
+  </header>
+  <div class="panel-body">
+    <section class="presets" aria-labelledby="presets-title">
+      <h2 id="presets-title" class="section-title">Cenários</h2>
+      <div id="presets" class="preset-grid"></div>
+      <p id="preset-desc" class="preset-desc"></p>
+    </section>
+    <div id="groups"></div>
+    <div class="panel-foot">
+      <button id="reset-all" class="btn btn-ghost" type="button">Restaurar todos os padrões</button>
+    </div>
+  </div>
+</aside>
+<button id="expand" class="expand-btn glass" type="button" title="Mostrar painel (H)" aria-label="Mostrar painel" hidden></button>
+
+<nav id="toolbar" class="toolbar glass" aria-label="Ferramentas"></nav>
+
+<aside id="data" class="data-panel glass" aria-labelledby="data-title" hidden>
+  <header class="data-head">
+    <h2 id="data-title">Dados físicos</h2>
+    <button id="data-close" class="icon-btn" type="button" aria-label="Fechar dados"></button>
+  </header>
+  <p class="data-sub" id="data-sub"></p>
+  <div id="data-body" class="data-body"></div>
+</aside>
+
+<div id="hud" class="hud" aria-live="off">
+  <div id="hud-text">Iniciando…</div>
+  <div class="hud-bar"><div id="hud-progress"></div></div>
+</div>
+<div id="hint" class="hint">Arraste para orbitar · role para aproximar · <kbd>?</kbd> atalhos e física</div>
+<a id="mobile-banner" class="mobile-banner glass" href="Buraco%20Negro%20Mobile.html" hidden>Está no celular? Abra a versão otimizada para toque →</a>
+
+<div id="loading" class="loading">
+  <div class="loader-ring" aria-hidden="true"></div>
+  <p id="loading-text">Compilando shaders e preparando a física…</p>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<dialog id="help" class="help-dialog" aria-labelledby="help-title">
+  <header><h2 id="help-title">Sobre a física e os controles</h2><button class="icon-btn" type="button" data-close aria-label="Fechar"></button></header>
+  <div class="help-body">
+    <h3>Controles</h3>
+    <table>
+      <tr><td><kbd>Arrastar</kbd></td><td>orbitar a câmera (com inércia)</td></tr>
+      <tr><td><kbd>Roda</kbd> / <kbd>+</kbd> <kbd>−</kbd></td><td>aproximar / afastar</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> ou <kbd>WASD</kbd></td><td>orbitar pelo teclado</td></tr>
+      <tr><td><kbd>Duplo clique</kbd> / <kbd>R</kbd></td><td>restaurar a vista</td></tr>
+      <tr><td><kbd>Espaço</kbd></td><td>pausar / retomar a animação do disco</td></tr>
+      <tr><td><kbd>1</kbd>…<kbd>0</kbd></td><td>cenários prontos</td></tr>
+      <tr><td><kbd>G</kbd></td><td>alternar céu estrelado / grade</td></tr>
+      <tr><td><kbd>O</kbd></td><td>contorno teórico da sombra</td></tr>
+      <tr><td><kbd>I</kbd></td><td>painel de dados físicos</td></tr>
+      <tr><td><kbd>P</kbd></td><td>salvar imagem PNG</td></tr>
+      <tr><td><kbd>H</kbd></td><td>ocultar a interface</td></tr>
+      <tr><td><kbd>F</kbd></td><td>tela cheia</td></tr>
+    </table>
+    <!--@HELP-->
+  </div>
+</dialog>
+
+<script>
+/*@JS*/
+</script>
+</body>
+</html>
