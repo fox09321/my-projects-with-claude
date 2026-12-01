@@ -41,8 +41,15 @@ Os dois são **arquivos únicos e autocontidos**: abrem com duplo clique, sem se
 | `G` · `O` · `I` | | grade celeste · sombra teórica · dados físicos |
 | `P` · `F` · `H` · `?` | 📷 · ⛶ · ? | salvar PNG · tela cheia · ocultar interface · ajuda |
 | `Shift`+`P` | | **foto 4K** com 16 amostras por pixel (renderizada fora da tela, com progresso) |
+| `T` | **Cenários → Tour guiado** | **tour guiado** em 8 passos pela física (`Esc` encerra) |
 
 O estado completo vai para a URL (`#spin=0.95&elev=4…`). O botão 🔗 copia um link que reproduz exatamente a mesma vista.
+
+**Tour guiado.** Oito passos contam a história da física: a sombra de Schwarzschild e sua
+previsão analítica, a lente gravitacional sobre a grade celeste, as imagens do disco por cima e
+por baixo, a rotação de Kerr (sombra em "D"), Doppler e beaming no mapa de redshift, a vista de
+M87*, a aberração relativística da câmera em órbita e os números do painel de dados. Cada passo
+leva a cena até lá com uma transição suave: a sombra se deforma continuamente quando o spin muda.
 
 ![Interface desktop com o painel de dados físicos e o diagrama de trajetórias](docs/interface-desktop.jpg)
 
@@ -63,9 +70,9 @@ O estado completo vai para a URL (`#spin=0.95&elev=4…`). O botão 🔗 copia u
 | Imagem | LDR, Reinhard, sem anti-aliasing | HDR, bloom em mips, **AgX**/ACES, refinamento progressivo com jitter |
 | Desempenho | quadro inteiro bloqueante (`gl.finish`) | resolução dinâmica, tiles, **cache de geodésicas** para animar |
 | Céu | pontos por hash (cintilavam) | estrelas com PSF e temperatura, **Via Láctea** procedural, grade celeste |
-| Extras | — | sombra teórica, dados físicos em SI, diagrama de trajetórias, modos de diagnóstico, 10 cenários, foto 4K |
+| Extras | — | tour guiado, sombra teórica, dados físicos em SI, diagrama de trajetórias, modos de diagnóstico, 10 cenários com transições suaves, foto 4K |
 | Celular | — | versão dedicada |
-| Testes | — | **25 testes**: física, aplicação, GPU × CPU pixel a pixel, cache, navegador (desktop, mobile e foto) |
+| Testes | — | **26 testes**: física, aplicação, GPU × CPU pixel a pixel, cache, navegador (desktop, mobile, foto e tour) |
 
 ---
 

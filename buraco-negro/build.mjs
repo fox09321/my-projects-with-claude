@@ -39,6 +39,7 @@ const CORE_JS = [
   'src/ui/common/icons.js',
   'src/ui/common/controls.js',
   'src/ui/common/orbitplot.js',
+  'src/ui/common/tour.js',
 ];
 
 const TARGETS = [

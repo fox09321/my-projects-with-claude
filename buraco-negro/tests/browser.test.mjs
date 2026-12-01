@@ -134,3 +134,21 @@ test('desktop: foto em alta resolução gera um PNG do tamanho pedido e o app co
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+test('desktop: tour guiado avança, aplica a cena de cada passo e fecha com Esc', { skip }, async () => {
+  const browser = await playwright.chromium.launch();
+  try {
+    const { page, errors } = await open(browser, 'Buraco Negro 3D.html', 'quality=low&animate=0', { viewport: { width: 1000, height: 640 } });
+    await page.keyboard.press('t');
+    await page.waitForSelector('.tour-card:not([hidden])');
+    assert.match(await page.textContent('.tour-step'), /1 de 8/);
+    await waitHash(page, 'spin', v => Number(v) === 0);           // passo 1: Schwarzschild
+    await page.click('.tour-next');
+    assert.match(await page.textContent('.tour-title'), /Lente/);
+    await waitHash(page, 'sky', v => v === 'grid');               // passo 2: grade celeste
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.tour-card', { state: 'hidden' });
+    assert.ok(await waitReady(page), 'não voltou a refinar depois do tour');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

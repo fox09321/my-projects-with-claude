@@ -8,6 +8,9 @@
 
   const app = new BlackHoleApp({ canvas: $('#gl'), overlay: $('#overlay'), platform: 'desktop' });
   const controls = new ControlPanel(app);
+  // declarado antes de qualquer uso: updateCenter() roda na inicialização e consulta o tour
+  // (typeof NÃO protege const/let na "temporal dead zone")
+  let tour = null;
 
   // ---------------- toast ----------------
   let toastTimer = 0;
@@ -77,7 +80,10 @@
     const data = $('#data');
     // até 900 px o painel de dados vira folha inferior: não limita a largura livre
     const right = data.hidden || W <= 900 ? W : data.getBoundingClientRect().left;
-    app.setViewCenter(clamp((left + right) / 2 / W), 0.5);
+    // durante o tour o cartão ocupa a parte de baixo: sobe o centro
+    const touring = !!(tour && tour.active);
+    const bottom = touring ? tour.el.getBoundingClientRect().top - 8 : H;
+    app.setViewCenter(clamp((left + right) / 2 / W), clamp(1 - bottom / 2 / H));
   };
   window.addEventListener('resize', updateCenter);
   const setPanel = open => {
@@ -101,8 +107,15 @@
     { id: 'photo', icon: 'image', label: 'Foto em alta resolução 4K (Shift+P)', toggle: () => photo() },
     { id: 'link', icon: 'link', label: 'Copiar link desta vista', toggle: () => copyLink() },
     { id: 'full', icon: 'expand', label: 'Tela cheia (F)', toggle: () => toggleFullscreen() },
+    { id: 'tour', icon: 'tour', label: 'Tour guiado pela física (T)', toggle: () => (tour.active ? tour.stop() : tour.start()), pressed: () => !!(tour && tour.active) },
     { id: 'help', icon: 'help', label: 'Física e atalhos (?)', toggle: () => openHelp() },
   ];
+  tour = new Tour(app, {
+    mount: document.body,
+    onAction: a => { if (a === 'data') toggleData(true); },
+    onStep: () => requestAnimationFrame(updateCenter),
+    onEnd: () => { refreshTools(); updateCenter(); },
+  });
   const tb = $('#toolbar');
   const toolBtns = {};
   for (const t of tools) {
@@ -235,6 +248,8 @@
       case 'f': case 'F': toggleFullscreen(); break;
       case 'h': case 'H': document.body.classList.toggle('ui-hidden'); updateCenter(); break;
       case '?': openHelp(); break;
+      case 't': case 'T': tour.active ? tour.stop() : tour.start(); refreshTools(); break;
+      case 'Escape': if (tour.active) tour.stop(); else handled = false; break;
       default:
         if (/^[0-9]$/.test(k)) { const i = (Number(k) + 9) % 10; if (PRESETS[i]) app.applyPreset(PRESETS[i].id); }
         else handled = false;

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  ARQUIVO GERADO por buraco-negro/build.mjs (2026-12-01, 1fd77fc).
+  ARQUIVO GERADO por buraco-negro/build.mjs (2026-12-01, 26ff4fc).
   Não edite aqui: altere os fontes em buraco-negro/src e rode "npm run build".
 -->
 <html lang="pt-BR">
@@ -164,6 +164,22 @@ select option { background: #151824; color: var(--fg); }
 .data-table td { text-align: right; font-family: var(--mono); font-size: 0.76rem; padding: 5px 0; vertical-align: top; color: var(--fg); }
 .data-table tr + tr th[scope="row"], .data-table tr + tr td { border-top: 1px solid var(--line); }
 .data-actions { margin-top: 12px; }
+
+/* ---------- tour guiado ---------- */
+.tour-card { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: 58px;
+  width: min(470px, calc(100vw - 32px)); padding: 12px 16px 14px; animation: tour-in 0.35s cubic-bezier(.2, .8, .2, 1); }
+@keyframes tour-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+.tour-card header { display: flex; align-items: center; }
+.tour-step { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); font-weight: 650; }
+.tour-card header .icon-btn { margin-left: auto; width: 30px; height: 30px; }
+.tour-title { margin: 2px 0 6px; font-size: 1.06rem; }
+.tour-text { margin: 0 0 12px; font-size: 0.86rem; line-height: 1.55; color: #d3d8e4; }
+.tour-dots { display: flex; gap: 5px; margin-bottom: 12px; }
+.tour-dots span { flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); transition: background 0.3s; }
+.tour-dots span.on { background: var(--accent); }
+.tour-card footer { display: flex; gap: 8px; justify-content: flex-end; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+body.touring .hint { opacity: 0; }
 
 /* ---------- carregamento, avisos e ajuda ---------- */
 .loading { position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 18px;
@@ -341,6 +357,13 @@ body.sheet-open .hint { opacity: 0; }
 body.sheet-open .toast { bottom: calc(62vh + 14px); }
 .help-dialog .desk-link { color: var(--accent-2); }
 
+/* tour: no celular o cartão fica no topo, longe do dock e da folha */
+.mobile .tour-card { top: calc(env(safe-area-inset-top) + 64px); bottom: auto; padding: 12px 14px; }
+.mobile .tour-text { font-size: 0.84rem; }
+.mobile .tour-card .btn { min-height: 42px; }
+.preset-card.tour-start { border-color: rgba(255, 176, 84, 0.5); background: linear-gradient(135deg, rgba(255, 176, 84, 0.16), rgba(255, 255, 255, 0.03)); }
+.preset-card.tour-start .thumb { display: grid; place-items: center; background: var(--accent); color: #1a1205; }
+
 /* ---------- paisagem: a folha vira painel lateral ---------- */
 @media (orientation: landscape) and (max-height: 560px) {
   .sheet {
@@ -358,6 +381,8 @@ body.sheet-open .toast { bottom: calc(62vh + 14px); }
   .hint { bottom: calc(env(safe-area-inset-bottom) + 14px); }
   .toast { bottom: calc(env(safe-area-inset-bottom) + 16px); }
   body.sheet-open .toast { bottom: calc(env(safe-area-inset-bottom) + 16px); }
+  .mobile .tour-card { left: calc(env(safe-area-inset-left) + 12px); transform: none; top: 56px; width: min(360px, 44vw);
+    max-height: calc(100vh - 70px); overflow-y: auto; animation: none; }
 }
 
 </style>
@@ -2483,17 +2508,57 @@ class BlackHoleApp {
 
   setMany(obj, opts) { for (const k in obj) this.set(k, obj[k], opts); }
 
-  applyPreset(id) {
-    const pr = PRESETS.find(p => p.id === id);
-    if (!pr) return;
+  /**
+   * Leva a cena a um conjunto de valores. Parâmetros numéricos que mudam a imagem são
+   * interpolados em `ms` (distância e temperatura em escala log, azimute pelo menor arco);
+   * o resto muda na hora. Qualquer toque/arrasto cancela a transição.
+   */
+  tweenTo(values, ms = 900) {
+    const from = {}, to = {}, now = {};
+    for (const k in values) {
+      const p = PARAM_BY_ID[k], v = values[k];
+      if (p && p.type === 'range' && (p.affects === 'trace' || p.affects === 'post') && typeof v === 'number' && ms > 0) {
+        let a = this.P[k], b = v;
+        if (p.wrap) { const span = p.max - p.min; b = a + ((((b - a) % span) + span * 1.5) % span - span / 2); }
+        if (a !== b) { from[k] = a; to[k] = b; }
+      } else now[k] = v;
+    }
+    this.setMany(now, { fromPreset: true });
+    this.tween = Object.keys(to).length ? { from, to, t0: performance.now(), ms } : null;
+    this.wake();
+  }
+
+  _stepTween(now) {
+    const tw = this.tween;
+    if (!tw) return;
+    const x = Math.min(1, (now - tw.t0) / tw.ms);
+    const f = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; // easeInOutCubic
+    for (const k in tw.to) {
+      const p = PARAM_BY_ID[k], a = tw.from[k], b = tw.to[k];
+      const v = p.log ? a * Math.pow(b / a, f) : a + (b - a) * f;
+      this.set(k, v, { fromPreset: true });
+    }
+    if (x >= 1) this.tween = null;
+  }
+
+  /** Valores completos de um cenário (padrões + os do cenário), com 'kepler' resolvido. */
+  presetValues(values) {
     const keep = new Set(['quality', 'animate', 'animSpeed', 'autoOrbit', 'orbitSpeed']);
     const vals = {};
     for (const k in this.defaults) if (!keep.has(k)) vals[k] = this.defaults[k];
-    Object.assign(vals, pr.values);
-    if (vals.camVel === 'kepler') vals.camVel = 0;
+    Object.assign(vals, values);
+    if (vals.camVel === 'kepler') {
+      const P = Object.assign({}, this.P, vals);
+      vals.camVel = Scene.keplerSpeed(P);
+    }
+    return vals;
+  }
+
+  applyPreset(id, { ms = 900 } = {}) {
+    const pr = PRESETS.find(p => p.id === id);
+    if (!pr) return;
     this.vel = { az: 0, el: 0 };
-    this.setMany(vals, { fromPreset: true });
-    if (pr.values.camVel === 'kepler') this.set('camVel', Scene.keplerSpeed(this.P), { fromPreset: true });
+    this.tweenTo(this.presetValues(pr.values), ms);
     this.activePreset = id;
     this._emit('preset', id);
     this._emit('toast', pr.label);
@@ -2651,6 +2716,7 @@ class BlackHoleApp {
       try { c.setPointerCapture(e.pointerId); } catch (_) {}
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.vel = { az: 0, el: 0 };
+      this.tween = null; // o usuário assumiu o controle
       this.dragging = true;
       lastMoveT = performance.now();
       if (pointers.size === 2) {
@@ -2740,6 +2806,7 @@ class BlackHoleApp {
     this.prevNow = now;
 
     // Animações
+    this._stepTween(now);
     if (this._animatingDisk()) this.animTime += dt / 1000 * P.animSpeed;
     if (P.autoOrbit && !this.dragging) this.set('azim', P.azim + P.orbitSpeed * dt / 1000);
     if (!this.dragging && (Math.abs(this.vel.az) > 1e-3 || Math.abs(this.vel.el) > 1e-3)) {
@@ -2776,7 +2843,7 @@ class BlackHoleApp {
     }
 
     const centering = Math.abs(this.centerTarget[0] - this.center[0]) + Math.abs(this.centerTarget[1] - this.center[1]) > 1e-4;
-    const moving = this._animatingDisk() || P.autoOrbit || this.dragging || centering ||
+    const moving = this._animatingDisk() || P.autoOrbit || this.dragging || centering || !!this.tween ||
       Math.abs(this.vel.az) > 1e-3 || Math.abs(this.vel.el) > 1e-3;
     if (moving || this.renderer.busy()) {
       this.raf = requestAnimationFrame(t => this._tick(t));
@@ -2851,6 +2918,7 @@ const ICONS = (() => {
     eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+    tour: '<circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="5.5" r="2"/><path d="M8 18.5h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>',
   };
   return (name, cls = '') =>
     `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
@@ -3137,6 +3205,113 @@ const OrbitPlot = (() => {
   return { draw, trajectories };
 })();
 
+// ---- src/ui/common/tour.js ----
+/*
+ * tour.js — Tour guiado pela física, compartilhado pelas duas interfaces.
+ * Cada passo leva a cena a uma configuração (com transição suave) e explica o que se vê.
+ * `onAction(nome)` deixa a interface reagir (ex.: abrir o painel de dados).
+ */
+const TOUR_STEPS = [
+  {
+    title: 'A sombra',
+    text: 'Sem rotação (Schwarzschild), a região escura tem raio angular √27 M ≈ 5,2 M: 2,6 vezes o horizonte. Ela não é o horizonte, e sim as direções cujos raios de luz, seguidos para trás, caem no buraco. A linha tracejada é a previsão analítica, e ela coincide com a borda traçada.',
+    values: { spin: 0, elev: 12, dist: 30, fov: 46, overlay: true, disk: false, sky: 'stars' },
+  },
+  {
+    title: 'Lente gravitacional',
+    text: 'Sobre uma grade celeste dá para ver como o espaço-tempo curva a luz: as linhas se dobram, o céu atrás do buraco aparece duplicado em volta da sombra e forma o anel de Einstein. Perto da borda a luz chega a dar voltas completas.',
+    values: { spin: 0, elev: 18, dist: 22, fov: 70, disk: false, sky: 'grid', overlay: true },
+  },
+  {
+    title: 'O disco por cima e por baixo',
+    text: 'Com o disco ligado, a parte de trás aparece curvada por cima da sombra, e a luz que passou por baixo do buraco forma uma segunda imagem embaixo. No modo "Ordem da imagem", a cor laranja é a imagem direta e o ciano é a primeira imagem lenteada.',
+    values: { spin: 0, elev: 9, dist: 30, fov: 50, disk: true, sky: 'stars', view: 'order', overlay: false },
+  },
+  {
+    title: 'Rotação: Kerr',
+    text: 'Com spin a = 0,95 o espaço é arrastado junto com o buraco. O lado que gira a favor da luz (esquerda) permite órbitas mais próximas, e a sombra fica achatada e deslocada, em forma de "D". O ISCO, borda interna do disco, cai de 6 M para cerca de 1,9 M.',
+    values: { spin: 0.95, elev: 1.5, dist: 30, fov: 36, disk: false, sky: 'grid', view: 'real', overlay: true },
+  },
+  {
+    title: 'Doppler e beaming',
+    text: 'O gás no ISCO orbita a mais de 0,6c. O lado que se aproxima (azul no mapa de g) tem a luz deslocada para o azul e fica muito mais brilhante; o que se afasta fica vermelho e apagado. O redshift gravitacional escurece ainda mais a região perto da sombra.',
+    values: { spin: 0.9, elev: 16, dist: 30, fov: 50, disk: true, sky: 'stars', view: 'g', overlay: false },
+  },
+  {
+    title: 'Visto quase de frente: M87*',
+    text: 'Esta é a inclinação de M87* (17°), o primeiro buraco negro fotografado (EHT, 2019). Visto de cima, o disco vira um anel em volta da sombra. No painel de dados, a massa real (6,5 bilhões de sóis) dá uma sombra de ~40 microssegundos de arco vista da Terra.',
+    values: { spin: 0.94, elev: 73, dist: 40, fov: 32, disk: true, view: 'real', tPeak: 9000, rOut: 18, massSolar: 6.5e9, distancePc: 16.8e6 },
+  },
+  {
+    title: 'Aberração relativística',
+    text: 'Agora a câmera orbita a 7 M na velocidade de Kepler, quase metade da velocidade da luz. A aberração comprime o céu para a frente e o efeito Doppler da própria câmera muda as cores das estrelas.',
+    values: { spin: 0.9, elev: 6, dist: 7, fov: 95, camVel: 'kepler', rOut: 30, view: 'real', exposure: -0.5 },
+  },
+  {
+    title: 'Física em números',
+    text: 'O painel de dados converte a geometria para unidades reais: horizonte, ISCO, eficiência radiativa (até 32% da massa vira luz, contra 0,7% na fusão nuclear), temperatura de Hawking e o diagrama de trajetórias da luz no plano do disco. Experimente mudar o spin e a massa.',
+    values: { spin: 0.9, elev: 8, dist: 32, view: 'real' },
+    action: 'data',
+  },
+];
+
+class Tour {
+  constructor(app, { mount, onAction = () => {}, onEnd = () => {}, onStep = () => {} }) {
+    this.app = app;
+    this.onAction = onAction;
+    this.onEnd = onEnd;
+    this.onStep = onStep;
+    this.i = -1;
+    this.el = document.createElement('section');
+    this.el.className = 'tour-card glass';
+    this.el.hidden = true;
+    this.el.setAttribute('role', 'dialog');
+    this.el.setAttribute('aria-live', 'polite');
+    this.el.innerHTML = `
+      <header><span class="tour-step"></span><button type="button" class="icon-btn tour-close" aria-label="Encerrar tour">${ICONS('close')}</button></header>
+      <h3 class="tour-title"></h3>
+      <p class="tour-text"></p>
+      <div class="tour-dots" aria-hidden="true">${TOUR_STEPS.map(() => '<span></span>').join('')}</div>
+      <footer>
+        <button type="button" class="btn tour-prev">Anterior</button>
+        <button type="button" class="btn btn-accent tour-next">Próximo</button>
+      </footer>`;
+    mount.appendChild(this.el);
+    this.el.querySelector('.tour-close').addEventListener('click', () => this.stop());
+    this.el.querySelector('.tour-prev').addEventListener('click', () => this.go(this.i - 1));
+    this.el.querySelector('.tour-next').addEventListener('click', () => (this.i >= TOUR_STEPS.length - 1 ? this.stop() : this.go(this.i + 1)));
+    this.el.addEventListener('pointerdown', e => e.stopPropagation());
+  }
+
+  get active() { return this.i >= 0; }
+
+  start() { this.go(0); }
+
+  go(i) {
+    if (i < 0 || i >= TOUR_STEPS.length) return;
+    this.i = i;
+    const st = TOUR_STEPS[i];
+    this.el.hidden = false;
+    this.el.querySelector('.tour-step').textContent = `Tour guiado · ${i + 1} de ${TOUR_STEPS.length}`;
+    this.el.querySelector('.tour-title').textContent = st.title;
+    this.el.querySelector('.tour-text').textContent = st.text;
+    this.el.querySelectorAll('.tour-dots span').forEach((d, k) => d.classList.toggle('on', k <= i));
+    this.el.querySelector('.tour-prev').disabled = i === 0;
+    this.el.querySelector('.tour-next').textContent = i === TOUR_STEPS.length - 1 ? 'Concluir' : 'Próximo';
+    this.app.tweenTo(this.app.presetValues(st.values), 1400);
+    if (st.action) this.onAction(st.action);
+    document.body.classList.add('touring');
+    this.onStep(i);
+  }
+
+  stop() {
+    this.i = -1;
+    this.el.hidden = true;
+    document.body.classList.remove('touring');
+    this.onEnd();
+  }
+}
+
 // ---- src/ui/mobile/mobile.js ----
 /* mobile.js — interface de toque: folha deslizante, giroscópio, tela cheia e compartilhamento. */
 (async function mobileMain() {
@@ -3156,6 +3331,7 @@ const OrbitPlot = (() => {
     overrides: { quality: weak ? 'low' : 'medium', fov: 62, dist: 34, bloom: 0.32 },
   });
   const controls = new ControlPanel(app);
+  let tour = null; // ver updateCenter(): declarado antes de qualquer uso (TDZ)
 
   // ícones
   document.querySelectorAll('[data-icon]').forEach(el => { el.outerHTML = ICONS(el.dataset.icon); });
@@ -3184,9 +3360,14 @@ const OrbitPlot = (() => {
   let mode = null;
   const landscape = () => matchMedia('(orientation: landscape) and (max-height: 560px)').matches;
 
-  // Conteúdo: cenários
+  // Conteúdo: cenários (o primeiro cartão inicia o tour guiado)
   const presetList = document.createElement('div');
   presetList.className = 'preset-list';
+  const tourBtn = document.createElement('button');
+  tourBtn.type = 'button';
+  tourBtn.className = 'preset-card tour-start';
+  tourBtn.innerHTML = `<span class="thumb" aria-hidden="true">${ICONS('tour')}</span><span><b>Tour guiado</b><small>8 passos pela física: sombra, lente, rotação, Doppler, M87* e aberração.</small></span>`;
+  presetList.appendChild(tourBtn);
   for (const pr of PRESETS) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -3266,8 +3447,19 @@ const OrbitPlot = (() => {
   }
   // Mantém o buraco negro no centro da área visível (desloca o centro óptico da câmera)
   function updateCenter() {
-    if (!mode) { app.setViewCenter(0.5, 0.5); return; }
     const W = innerWidth, H = innerHeight;
+    const clamp = v => Math.min(Math.max(v, 0.25), 0.75);
+    if (!mode) {
+      if (tour && tour.active) {
+        // durante o tour: centraliza na área livre entre o cartão e o dock
+        const c = tour.el.getBoundingClientRect(), d = $('#dock').getBoundingClientRect();
+        if (landscape()) app.setViewCenter(clamp((c.right + d.left) / 2 / W), 0.5);
+        else app.setViewCenter(0.5, clamp(1 - (c.bottom + d.top) / 2 / H));
+        return;
+      }
+      app.setViewCenter(0.5, 0.5);
+      return;
+    }
     if (landscape()) {
       const w = sheet.getBoundingClientRect().width;
       app.setViewCenter(0.5 - w / (2 * W), 0.5);
@@ -3305,6 +3497,15 @@ const OrbitPlot = (() => {
       el.addEventListener('pointercancel', end);
     }
   })();
+
+  // ---------------- tour guiado ----------------
+  tour = new Tour(app, {
+    mount: document.body,
+    onAction: a => { if (a === 'data') openSheet('data'); },
+    onStep: () => requestAnimationFrame(updateCenter),
+    onEnd: () => updateCenter(),
+  });
+  tourBtn.addEventListener('click', () => { haptic(8); closeSheet(); tour.start(); });
 
   // ---------------- animação ----------------
   const animBtn = $('#btn-anim');

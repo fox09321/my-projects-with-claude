@@ -136,17 +136,57 @@ class BlackHoleApp {
 
   setMany(obj, opts) { for (const k in obj) this.set(k, obj[k], opts); }
 
-  applyPreset(id) {
-    const pr = PRESETS.find(p => p.id === id);
-    if (!pr) return;
+  /**
+   * Leva a cena a um conjunto de valores. Parâmetros numéricos que mudam a imagem são
+   * interpolados em `ms` (distância e temperatura em escala log, azimute pelo menor arco);
+   * o resto muda na hora. Qualquer toque/arrasto cancela a transição.
+   */
+  tweenTo(values, ms = 900) {
+    const from = {}, to = {}, now = {};
+    for (const k in values) {
+      const p = PARAM_BY_ID[k], v = values[k];
+      if (p && p.type === 'range' && (p.affects === 'trace' || p.affects === 'post') && typeof v === 'number' && ms > 0) {
+        let a = this.P[k], b = v;
+        if (p.wrap) { const span = p.max - p.min; b = a + ((((b - a) % span) + span * 1.5) % span - span / 2); }
+        if (a !== b) { from[k] = a; to[k] = b; }
+      } else now[k] = v;
+    }
+    this.setMany(now, { fromPreset: true });
+    this.tween = Object.keys(to).length ? { from, to, t0: performance.now(), ms } : null;
+    this.wake();
+  }
+
+  _stepTween(now) {
+    const tw = this.tween;
+    if (!tw) return;
+    const x = Math.min(1, (now - tw.t0) / tw.ms);
+    const f = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; // easeInOutCubic
+    for (const k in tw.to) {
+      const p = PARAM_BY_ID[k], a = tw.from[k], b = tw.to[k];
+      const v = p.log ? a * Math.pow(b / a, f) : a + (b - a) * f;
+      this.set(k, v, { fromPreset: true });
+    }
+    if (x >= 1) this.tween = null;
+  }
+
+  /** Valores completos de um cenário (padrões + os do cenário), com 'kepler' resolvido. */
+  presetValues(values) {
     const keep = new Set(['quality', 'animate', 'animSpeed', 'autoOrbit', 'orbitSpeed']);
     const vals = {};
     for (const k in this.defaults) if (!keep.has(k)) vals[k] = this.defaults[k];
-    Object.assign(vals, pr.values);
-    if (vals.camVel === 'kepler') vals.camVel = 0;
+    Object.assign(vals, values);
+    if (vals.camVel === 'kepler') {
+      const P = Object.assign({}, this.P, vals);
+      vals.camVel = Scene.keplerSpeed(P);
+    }
+    return vals;
+  }
+
+  applyPreset(id, { ms = 900 } = {}) {
+    const pr = PRESETS.find(p => p.id === id);
+    if (!pr) return;
     this.vel = { az: 0, el: 0 };
-    this.setMany(vals, { fromPreset: true });
-    if (pr.values.camVel === 'kepler') this.set('camVel', Scene.keplerSpeed(this.P), { fromPreset: true });
+    this.tweenTo(this.presetValues(pr.values), ms);
     this.activePreset = id;
     this._emit('preset', id);
     this._emit('toast', pr.label);
@@ -304,6 +344,7 @@ class BlackHoleApp {
       try { c.setPointerCapture(e.pointerId); } catch (_) {}
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.vel = { az: 0, el: 0 };
+      this.tween = null; // o usuário assumiu o controle
       this.dragging = true;
       lastMoveT = performance.now();
       if (pointers.size === 2) {
@@ -393,6 +434,7 @@ class BlackHoleApp {
     this.prevNow = now;
 
     // Animações
+    this._stepTween(now);
     if (this._animatingDisk()) this.animTime += dt / 1000 * P.animSpeed;
     if (P.autoOrbit && !this.dragging) this.set('azim', P.azim + P.orbitSpeed * dt / 1000);
     if (!this.dragging && (Math.abs(this.vel.az) > 1e-3 || Math.abs(this.vel.el) > 1e-3)) {
@@ -429,7 +471,7 @@ class BlackHoleApp {
     }
 
     const centering = Math.abs(this.centerTarget[0] - this.center[0]) + Math.abs(this.centerTarget[1] - this.center[1]) > 1e-4;
-    const moving = this._animatingDisk() || P.autoOrbit || this.dragging || centering ||
+    const moving = this._animatingDisk() || P.autoOrbit || this.dragging || centering || !!this.tween ||
       Math.abs(this.vel.az) > 1e-3 || Math.abs(this.vel.el) > 1e-3;
     if (moving || this.renderer.busy()) {
       this.raf = requestAnimationFrame(t => this._tick(t));

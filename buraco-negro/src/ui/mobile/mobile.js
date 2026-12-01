@@ -16,6 +16,7 @@
     overrides: { quality: weak ? 'low' : 'medium', fov: 62, dist: 34, bloom: 0.32 },
   });
   const controls = new ControlPanel(app);
+  let tour = null; // ver updateCenter(): declarado antes de qualquer uso (TDZ)
 
   // ícones
   document.querySelectorAll('[data-icon]').forEach(el => { el.outerHTML = ICONS(el.dataset.icon); });
@@ -44,9 +45,14 @@
   let mode = null;
   const landscape = () => matchMedia('(orientation: landscape) and (max-height: 560px)').matches;
 
-  // Conteúdo: cenários
+  // Conteúdo: cenários (o primeiro cartão inicia o tour guiado)
   const presetList = document.createElement('div');
   presetList.className = 'preset-list';
+  const tourBtn = document.createElement('button');
+  tourBtn.type = 'button';
+  tourBtn.className = 'preset-card tour-start';
+  tourBtn.innerHTML = `<span class="thumb" aria-hidden="true">${ICONS('tour')}</span><span><b>Tour guiado</b><small>8 passos pela física: sombra, lente, rotação, Doppler, M87* e aberração.</small></span>`;
+  presetList.appendChild(tourBtn);
   for (const pr of PRESETS) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -126,8 +132,19 @@
   }
   // Mantém o buraco negro no centro da área visível (desloca o centro óptico da câmera)
   function updateCenter() {
-    if (!mode) { app.setViewCenter(0.5, 0.5); return; }
     const W = innerWidth, H = innerHeight;
+    const clamp = v => Math.min(Math.max(v, 0.25), 0.75);
+    if (!mode) {
+      if (tour && tour.active) {
+        // durante o tour: centraliza na área livre entre o cartão e o dock
+        const c = tour.el.getBoundingClientRect(), d = $('#dock').getBoundingClientRect();
+        if (landscape()) app.setViewCenter(clamp((c.right + d.left) / 2 / W), 0.5);
+        else app.setViewCenter(0.5, clamp(1 - (c.bottom + d.top) / 2 / H));
+        return;
+      }
+      app.setViewCenter(0.5, 0.5);
+      return;
+    }
     if (landscape()) {
       const w = sheet.getBoundingClientRect().width;
       app.setViewCenter(0.5 - w / (2 * W), 0.5);
@@ -165,6 +182,15 @@
       el.addEventListener('pointercancel', end);
     }
   })();
+
+  // ---------------- tour guiado ----------------
+  tour = new Tour(app, {
+    mount: document.body,
+    onAction: a => { if (a === 'data') openSheet('data'); },
+    onStep: () => requestAnimationFrame(updateCenter),
+    onEnd: () => updateCenter(),
+  });
+  tourBtn.addEventListener('click', () => { haptic(8); closeSheet(); tour.start(); });
 
   // ---------------- animação ----------------
   const animBtn = $('#btn-anim');

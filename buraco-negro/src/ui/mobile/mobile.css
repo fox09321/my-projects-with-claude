@@ -132,6 +132,13 @@ body.sheet-open .hint { opacity: 0; }
 body.sheet-open .toast { bottom: calc(62vh + 14px); }
 .help-dialog .desk-link { color: var(--accent-2); }
 
+/* tour: no celular o cartão fica no topo, longe do dock e da folha */
+.mobile .tour-card { top: calc(env(safe-area-inset-top) + 64px); bottom: auto; padding: 12px 14px; }
+.mobile .tour-text { font-size: 0.84rem; }
+.mobile .tour-card .btn { min-height: 42px; }
+.preset-card.tour-start { border-color: rgba(255, 176, 84, 0.5); background: linear-gradient(135deg, rgba(255, 176, 84, 0.16), rgba(255, 255, 255, 0.03)); }
+.preset-card.tour-start .thumb { display: grid; place-items: center; background: var(--accent); color: #1a1205; }
+
 /* ---------- paisagem: a folha vira painel lateral ---------- */
 @media (orientation: landscape) and (max-height: 560px) {
   .sheet {
@@ -149,4 +156,6 @@ body.sheet-open .toast { bottom: calc(62vh + 14px); }
   .hint { bottom: calc(env(safe-area-inset-bottom) + 14px); }
   .toast { bottom: calc(env(safe-area-inset-bottom) + 16px); }
   body.sheet-open .toast { bottom: calc(env(safe-area-inset-bottom) + 16px); }
+  .mobile .tour-card { left: calc(env(safe-area-inset-left) + 12px); transform: none; top: 56px; width: min(360px, 44vw);
+    max-height: calc(100vh - 70px); overflow-y: auto; animation: none; }
 }
