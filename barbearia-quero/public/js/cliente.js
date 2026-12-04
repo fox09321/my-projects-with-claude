@@ -1,4 +1,5 @@
 import {
+  siteUrl,
   api,
   h,
   applyConfig,
@@ -31,7 +32,7 @@ function bookingCard(b) {
     actions.push(
       h(
         'a',
-        { class: 'btn btn--primary btn--sm', href: `/pagamento?codigo=${encodeURIComponent(b.codigo)}` },
+        { class: 'btn btn--primary btn--sm', href: siteUrl(`pagamento.html?codigo=${encodeURIComponent(b.codigo)}`) },
         `Pagar sinal de ${formatMoney(b.sinalCentavos)}`,
       ),
     );
@@ -52,7 +53,7 @@ function bookingCard(b) {
     );
   }
   if (['expirado', 'cancelado', 'concluido', 'nao_compareceu'].includes(b.status)) {
-    actions.push(h('a', { class: 'btn btn--ghost btn--sm', href: '/#agendar' }, 'Agendar novamente'));
+    actions.push(h('a', { class: 'btn btn--ghost btn--sm', href: siteUrl('#agendar') }, 'Agendar novamente'));
   }
 
   return h(
@@ -125,7 +126,7 @@ function render() {
             ? 'Nada por aqui nesta aba.'
             : 'Não encontramos agendamentos com esse e-mail e telefone.',
         ),
-        h('a', { class: 'btn btn--primary btn--sm', href: '/#agendar' }, 'Agendar agora'),
+        h('a', { class: 'btn btn--primary btn--sm', href: siteUrl('#agendar') }, 'Agendar agora'),
       ),
     );
     return;

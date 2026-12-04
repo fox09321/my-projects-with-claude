@@ -209,6 +209,31 @@ textarea {
   transform: none;
 }
 
+/* ---------- Aviso do modo demonstração (GitHub Pages) ---------- */
+.demo-banner {
+  padding: 8px var(--gutter);
+  background: var(--warning-soft);
+  border-bottom: 1px solid rgba(224, 166, 58, 0.35);
+  color: #f4d9a6;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+.demo-banner strong {
+  color: var(--warning);
+}
+.demo-banner__reset {
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  font-size: inherit;
+}
+
 /* ---------- Faixa de poste de barbeiro ---------- */
 .pole-stripe {
   height: 4px;

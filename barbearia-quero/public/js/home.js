@@ -1,4 +1,5 @@
 import {
+  siteUrl,
   api,
   h,
   applyConfig,
@@ -269,7 +270,7 @@ async function onSubmit(event) {
     // Lembra os dados para a Área do Cliente (só neste navegador).
     storage.set('bq-cliente', { email: payload.email, telefone: payload.telefone });
     button.textContent = 'Redirecionando para o pagamento…';
-    window.location.href = result.checkoutUrl;
+    window.location.href = siteUrl(result.checkoutUrl);
   } catch (error) {
     errorBox.textContent = error.message;
     button.disabled = false;

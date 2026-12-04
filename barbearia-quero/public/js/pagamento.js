@@ -1,4 +1,5 @@
 import {
+  siteUrl,
   api,
   h,
   applyConfig,
@@ -95,7 +96,7 @@ async function pay(button) {
     } else {
       button.textContent = 'Abrindo o Mercado Pago…';
       const { checkoutUrl } = await api(`/api/pagamentos/${code}/checkout`, { method: 'POST' });
-      window.location.href = checkoutUrl;
+      window.location.href = siteUrl(checkoutUrl);
     }
   } catch (error) {
     toast(error.message, 'error');
@@ -162,7 +163,7 @@ function renderConfirmed() {
         { class: 'btn btn--whatsapp btn--block', href: whatsappLink(config.whatsapp, text), target: '_blank', rel: 'noopener' },
         'Avisar a barbearia no WhatsApp',
       ),
-      h('a', { class: 'btn btn--ghost btn--block', href: '/cliente' }, 'Ver meus agendamentos'),
+      h('a', { class: 'btn btn--ghost btn--block', href: siteUrl('cliente.html') }, 'Ver meus agendamentos'),
     ),
     h('p', { class: 'summary__note' }, 'Código do agendamento: ', h('span', { class: 'code-tag' }, booking.codigo)),
   );
@@ -185,7 +186,7 @@ function renderClosed() {
     h(
       'div',
       { class: 'stack' },
-      h('a', { class: 'btn btn--primary btn--block', href: '/#agendar' }, 'Agendar novamente'),
+      h('a', { class: 'btn btn--primary btn--block', href: siteUrl('#agendar') }, 'Agendar novamente'),
       h('a', { class: 'btn btn--ghost btn--block', href: '#', 'data-whatsapp': `Olá! Tenho uma dúvida sobre o agendamento ${booking.codigo}.` }, 'Falar no WhatsApp'),
     ),
   );
@@ -208,7 +209,7 @@ async function refresh() {
     clearInterval(pollTimer);
     root.replaceChildren(
       statusHeader('danger', ICONS.x, 'Agendamento não encontrado', error.message),
-      h('a', { class: 'btn btn--primary btn--block', href: '/#agendar' }, 'Fazer um agendamento'),
+      h('a', { class: 'btn btn--primary btn--block', href: siteUrl('#agendar') }, 'Fazer um agendamento'),
     );
   }
 }
@@ -218,7 +219,7 @@ async function init() {
   if (!code) {
     root.replaceChildren(
       statusHeader('danger', ICONS.x, 'Link inválido', 'Não encontramos o código do agendamento.'),
-      h('a', { class: 'btn btn--primary btn--block', href: '/#agendar' }, 'Fazer um agendamento'),
+      h('a', { class: 'btn btn--primary btn--block', href: siteUrl('#agendar') }, 'Fazer um agendamento'),
     );
     return;
   }
@@ -240,7 +241,7 @@ async function init() {
       toast(error.message, 'error');
     }
     // Limpa os parâmetros do Mercado Pago da URL.
-    window.history.replaceState({}, '', `/pagamento?codigo=${code}`);
+    window.history.replaceState({}, '', siteUrl(`pagamento.html?codigo=${code}`));
   }
 
   await refresh();

@@ -8,6 +8,7 @@
     "start": "node --disable-warning=ExperimentalWarning src/server.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch src/server.js",
     "create-admin": "node --disable-warning=ExperimentalWarning scripts/create-admin.js",
+    "build:pages": "node scripts/build-pages.js",
     "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.js\""
   },
   "engines": {

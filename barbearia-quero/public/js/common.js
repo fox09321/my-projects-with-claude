@@ -2,9 +2,32 @@
  * Funções compartilhadas por todas as páginas (ES Modules nativos do navegador).
  */
 
+import { DEMO } from './env.js';
+
+export const IS_DEMO = DEMO;
+
+/**
+ * Raiz do site (onde ficam index.html, css/, js/...). É "/" no servidor Node e
+ * "/my-projects-with-claude/barbearia-quero/" no GitHub Pages. Calculada a
+ * partir do endereço deste arquivo (js/common.js), então funciona em qualquer
+ * subcaminho sem configuração.
+ */
+export const SITE_ROOT = new URL('../', import.meta.url);
+
+/** Resolve um caminho do site ('/api/x', 'cliente.html', '#agendar'); URLs completas passam direto. */
+export function siteUrl(path = '') {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(path)) return path;
+  return new URL(String(path).replace(/^\/(?!\/)/, ''), SITE_ROOT).href;
+}
+
 /** Chamada à API com JSON. Lança Error com a mensagem do backend. */
 export async function api(path, { method = 'GET', body } = {}) {
-  const response = await fetch(path, {
+  if (DEMO) {
+    // GitHub Pages: sem servidor, a API roda simulada no próprio navegador.
+    const { demoRequest } = await import('./demo-api.js');
+    return demoRequest(method, path, body);
+  }
+  const response = await fetch(siteUrl(path), {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
@@ -204,6 +227,38 @@ export const storage = {
     }
   },
 };
+
+/** Faixa de aviso no topo de todas as páginas quando o site roda no modo demonstração. */
+function renderDemoBanner() {
+  if (document.querySelector('.demo-banner')) return;
+  const reset = h(
+    'button',
+    {
+      type: 'button',
+      class: 'demo-banner__reset',
+      onclick: async () => {
+        if (!window.confirm('Apagar os agendamentos e alterações feitos nesta demonstração?')) return;
+        const { resetDemo } = await import('./demo-api.js');
+        resetDemo();
+        window.location.reload();
+      },
+    },
+    'Reiniciar demo',
+  );
+  document.body.prepend(
+    h(
+      'div',
+      { class: 'demo-banner', role: 'note' },
+      h('strong', {}, 'Modo demonstração. '),
+      'Site hospedado no GitHub Pages, sem servidor: agendamentos e pagamentos são simulados e ficam salvos só neste navegador. ',
+      reset,
+    ),
+  );
+}
+if (DEMO) {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderDemoBanner);
+  else renderDemoBanner();
+}
 
 export const STATUS_CLASS = {
   aguardando_pagamento: 'badge--warning',

@@ -1,4 +1,5 @@
 import {
+  IS_DEMO,
   api,
   h,
   formatMoney,
@@ -492,6 +493,12 @@ $('settings-form').addEventListener('submit', async (event) => {
 
 // ---------- Início ----------
 (async function init() {
+  if (IS_DEMO) {
+    // Credenciais públicas de propósito: no GitHub Pages o painel é só uma demonstração.
+    const hint = $('demo-login-hint');
+    hint.textContent = 'Demonstração: entre com o usuário "admin" e a senha "demo1234".';
+    hint.hidden = false;
+  }
   try {
     state.user = await adminApi('/me');
     showApp();

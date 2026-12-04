@@ -1,5 +1,8 @@
 # Barbearia Quero 💈
 
+**Demonstração online (GitHub Pages):** https://fox09321.github.io/my-projects-with-claude/barbearia-quero/
+— roda em [modo demonstração](#github-pages-modo-demonstração): agendamentos e pagamentos são simulados no navegador. Painel: usuário `admin`, senha `demo1234`.
+
 Site completo para a **Barbearia Quero** (Goiânia - GO), com backend próprio:
 
 - **Site público**: hero, tabela de serviços, "como funciona", localização com mapa e botão do **WhatsApp** (no topo, no meio da página e flutuante).
@@ -22,7 +25,8 @@ Site completo para a **Barbearia Quero** (Goiânia - GO), com backend próprio:
 7. [Segurança](#segurança)
 8. [Testes](#testes)
 9. [Deploy](#deploy)
-10. [Limitações e próximos passos](#limitações-e-próximos-passos)
+10. [GitHub Pages (modo demonstração)](#github-pages-modo-demonstração)
+11. [Limitações e próximos passos](#limitações-e-próximos-passos)
 
 ---
 
@@ -53,6 +57,7 @@ O banco é criado automaticamente em `data/barbearia.db` com 7 serviços de exem
 | `npm run dev`          | Sobe com `--watch` (recarrega ao editar)               |
 | `npm test`             | Roda os testes automatizados                           |
 | `npm run create-admin` | Cria usuário do painel ou redefine senha (veja abaixo) |
+| `npm run build:pages`  | Gera a versão de demonstração para o GitHub Pages em `docs/` |
 
 ## Primeiro acesso ao painel
 
@@ -169,9 +174,17 @@ barbearia-quero/
 │   ├── cliente.html         # Área do Cliente
 │   ├── pagamento.html       # pagamento do sinal
 │   ├── admin/index.html     # painel
-│   ├── css/  js/  img/
-├── scripts/create-admin.js
+│   ├── css/  img/
+│   └── js/
+│       ├── common.js        # api(), siteUrl(), helpers de DOM e formatação
+│       ├── env.js           # DEMO = false (servidor) | true (GitHub Pages)
+│       └── demo-api.js      # API simulada no navegador (só no modo demonstração)
+├── scripts/
+│   ├── create-admin.js
+│   └── build-pages.js       # gera ../docs/ para o GitHub Pages
 └── tests/                   # node:test + supertest
+
+../docs/                     # GERADO por build:pages — publicado pelo GitHub Pages
 ```
 
 | Decisão | Por quê |
@@ -249,6 +262,40 @@ Qualquer serviço que rode Node 22+ serve (Render, Railway, Fly.io, VPS). Pontos
 - `NODE_ENV=production`, `JWT_SECRET` forte, `PUBLIC_URL` com **https** e `TRUST_PROXY=1` se houver proxy na frente.
 - **O SQLite é um arquivo**: use um **disco persistente** (em planos gratuitos o disco costuma ser apagado a cada deploy — você perderia os agendamentos). Aponte `DB_FILE` para o disco persistente.
 - Faça backup do arquivo `.db` periodicamente.
+
+## GitHub Pages (modo demonstração)
+
+O GitHub Pages **só hospeda arquivos estáticos** — não executa Node.js. Por isso a versão publicada lá é uma **demonstração**:
+
+```mermaid
+flowchart LR
+    subgraph Servidor["npm start (produção)"]
+      F1[Frontend] -->|fetch /api| B[Backend Node + SQLite]
+    end
+    subgraph Pages["GitHub Pages (demo)"]
+      F2[Mesmo frontend] -->|api&#40;&#41;| D[demo-api.js<br/>localStorage]
+    end
+```
+
+- O frontend é o mesmo. A única diferença é `js/env.js`: com `DEMO = true`, a função `api()` de `common.js` deixa de chamar o servidor e passa a chamar `js/demo-api.js`, que implementa **as mesmas rotas e respostas** da API Node guardando os dados no `localStorage`.
+- Cada visitante vê só os próprios dados; nada é cobrado; a senha do painel (`admin` / `demo1234`) aparece na tela de login. Uma faixa no topo avisa que é demonstração e tem o botão **Reiniciar demo**.
+- O site usa **caminhos relativos** (e `siteUrl()` no JS, calculado com `import.meta.url`), então funciona tanto na raiz (`/`) do servidor Node quanto no subcaminho do Pages (`/my-projects-with-claude/barbearia-quero/`).
+- As regras de negócio "de verdade", cobertas por testes, ficam em `src/lib/bookings.js`. O `demo-api.js` é um espelho simplificado: ao mudar uma regra, atualize os dois.
+
+### Atualizar a demonstração
+
+```bash
+cd barbearia-quero
+npm run build:pages     # regenera ../docs/ a partir de public/
+git add ../docs && git commit -m "Atualiza demonstração do GitHub Pages"
+git push
+```
+
+Não edite `docs/` à mão: ele é sobrescrito a cada build.
+
+### Ativar o Pages (uma vez)
+
+No GitHub: **Settings → Pages → Build and deployment → Source: _Deploy from a branch_** → escolha a branch e a pasta **`/docs`** → **Save**. Em 1–2 minutos o site fica em `https://<usuario>.github.io/my-projects-with-claude/barbearia-quero/`.
 
 ## Limitações e próximos passos
 

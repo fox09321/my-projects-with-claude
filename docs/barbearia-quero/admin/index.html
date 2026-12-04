@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Painel · Barbearia Quero</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0f0e0c" />
+    <link rel="icon" href="../img/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Oswald:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/admin.css" />
+    <script type="module" src="../js/admin.js"></script>
+  </head>
+  <body class="admin">
+    <!-- LOGIN -->
+    <main id="login-view" class="login" hidden>
+      <form class="panel login__card" id="login-form" novalidate>
+        <div class="login__brand">
+          <svg class="logo__mark" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="20" cy="20" r="18.5" stroke-width="1.5" />
+            <circle cx="14" cy="27" r="3.5" />
+            <circle cx="26" cy="27" r="3.5" />
+            <path d="M16.5 24.5 27 10M23.5 24.5 13 10" stroke-linecap="round" />
+          </svg>
+          <div>
+            <h1>Painel</h1>
+            <p>Barbearia Quero</p>
+          </div>
+        </div>
+        <div class="fields">
+          <div class="field field--full">
+            <label for="login-user">Usuário</label>
+            <input id="login-user" name="usuario" autocomplete="username" required autofocus />
+          </div>
+          <div class="field field--full">
+            <label for="login-pass">Senha</label>
+            <input id="login-pass" name="senha" type="password" autocomplete="current-password" required />
+          </div>
+        </div>
+        <p class="demo-note" id="demo-login-hint" hidden></p>
+        <p class="form-error" id="login-error" role="alert"></p>
+        <button class="btn btn--primary btn--block" type="submit">Entrar</button>
+        <a class="login__back" href="../">← Voltar ao site</a>
+      </form>
+    </main>
+
+    <!-- PAINEL -->
+    <div id="app-view" class="admin-shell" hidden>
+      <aside class="sidebar">
+        <a class="logo" href="./" aria-label="Painel da Barbearia Quero">
+          <svg class="logo__mark" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="20" cy="20" r="18.5" stroke-width="1.5" />
+            <circle cx="14" cy="27" r="3.5" />
+            <circle cx="26" cy="27" r="3.5" />
+            <path d="M16.5 24.5 27 10M23.5 24.5 13 10" stroke-linecap="round" />
+          </svg>
+          <span class="logo__text"><span class="logo__small">Painel</span><span class="logo__big">Quero</span></span>
+        </a>
+        <nav class="sidebar__nav" aria-label="Seções do painel">
+          <a href="#resumo" data-nav="resumo">Resumo</a>
+          <a href="#agendamentos" data-nav="agendamentos">Agendamentos</a>
+          <a href="#servicos" data-nav="servicos">Serviços</a>
+          <a href="#usuarios" data-nav="usuarios">Usuários</a>
+          <a href="#configuracoes" data-nav="configuracoes">Configurações</a>
+        </nav>
+        <div class="sidebar__footer">
+          <span class="sidebar__user" id="current-user"></span>
+          <a href="../" target="_blank" rel="noopener">Ver site ↗</a>
+          <button class="btn btn--ghost btn--sm" type="button" id="logout-btn">Sair</button>
+        </div>
+      </aside>
+
+      <main class="admin-main">
+        <!-- RESUMO -->
+        <section data-view="resumo" hidden>
+          <header class="view-head">
+            <div>
+              <h1>Resumo</h1>
+              <p class="hint" id="today-label"></p>
+            </div>
+            <button class="btn btn--ghost btn--sm" type="button" data-refresh>Atualizar</button>
+          </header>
+          <div class="stats" id="stats"></div>
+          <div class="panel">
+            <h2 class="panel__title">Agenda de hoje</h2>
+            <div class="table-wrap" id="today-table"></div>
+          </div>
+          <div class="panel" id="pendencias-panel" hidden>
+            <h2 class="panel__title">Pendências</h2>
+            <div class="table-wrap" id="pendencias-table"></div>
+          </div>
+        </section>
+
+        <!-- AGENDAMENTOS -->
+        <section data-view="agendamentos" hidden>
+          <header class="view-head">
+            <h1>Agendamentos</h1>
+          </header>
+          <form class="panel filters" id="filters-form">
+            <div class="field">
+              <label for="f-de">De</label>
+              <input id="f-de" name="de" type="date" />
+            </div>
+            <div class="field">
+              <label for="f-ate">Até</label>
+              <input id="f-ate" name="ate" type="date" />
+            </div>
+            <div class="field">
+              <label for="f-status">Status</label>
+              <select id="f-status" name="status">
+                <option value="">Todos</option>
+                <option value="aguardando_pagamento">Aguardando sinal</option>
+                <option value="confirmado">Confirmado</option>
+                <option value="concluido">Concluído</option>
+                <option value="cancelado">Cancelado</option>
+                <option value="expirado">Expirado</option>
+                <option value="nao_compareceu">Não compareceu</option>
+              </select>
+            </div>
+            <div class="field filters__search">
+              <label for="f-busca">Buscar</label>
+              <input id="f-busca" name="busca" type="search" placeholder="Nome, telefone, e-mail ou código" />
+            </div>
+            <div class="filters__actions">
+              <button class="btn btn--primary btn--sm" type="submit">Filtrar</button>
+              <button class="btn btn--ghost btn--sm" type="button" data-range="hoje">Hoje</button>
+              <button class="btn btn--ghost btn--sm" type="button" data-range="semana">7 dias</button>
+              <button class="btn btn--ghost btn--sm" type="button" data-range="todos">Todos</button>
+            </div>
+          </form>
+          <div class="panel">
+            <div class="table-wrap" id="bookings-table"></div>
+          </div>
+        </section>
+
+        <!-- SERVIÇOS -->
+        <section data-view="servicos" hidden>
+          <header class="view-head">
+            <h1>Serviços</h1>
+            <button class="btn btn--primary btn--sm" type="button" id="new-service-btn">Novo serviço</button>
+          </header>
+          <div class="panel">
+            <p class="hint">O sinal cobrado no agendamento é calculado automaticamente (metade do preço). Serviços inativos somem do site, mas continuam no histórico.</p>
+            <div class="table-wrap" id="services-table"></div>
+          </div>
+        </section>
+
+        <!-- USUÁRIOS -->
+        <section data-view="usuarios" hidden>
+          <header class="view-head">
+            <h1>Usuários do painel</h1>
+          </header>
+          <div class="panel">
+            <div class="table-wrap" id="users-table"></div>
+          </div>
+          <div class="grid-2">
+            <form class="panel" id="new-user-form" novalidate>
+              <h2 class="panel__title">Adicionar usuário</h2>
+              <div class="fields">
+                <div class="field field--full">
+                  <label for="u-nome">Nome</label>
+                  <input id="u-nome" name="nome" required minlength="3" />
+                </div>
+                <div class="field">
+                  <label for="u-usuario">Usuário</label>
+                  <input id="u-usuario" name="usuario" required autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="u-senha">Senha</label>
+                  <input id="u-senha" name="senha" type="password" required minlength="8" autocomplete="new-password" />
+                  <small>Mínimo de 8 caracteres.</small>
+                </div>
+              </div>
+              <button class="btn btn--primary btn--sm" type="submit">Adicionar</button>
+            </form>
+            <form class="panel" id="password-form" novalidate>
+              <h2 class="panel__title">Trocar minha senha</h2>
+              <div class="fields">
+                <div class="field field--full">
+                  <label for="p-atual">Senha atual</label>
+                  <input id="p-atual" name="senhaAtual" type="password" required autocomplete="current-password" />
+                </div>
+                <div class="field">
+                  <label for="p-nova">Nova senha</label>
+                  <input id="p-nova" name="novaSenha" type="password" required minlength="8" autocomplete="new-password" />
+                </div>
+                <div class="field">
+                  <label for="p-confirma">Confirmar</label>
+                  <input id="p-confirma" name="confirma" type="password" required minlength="8" autocomplete="new-password" />
+                </div>
+              </div>
+              <button class="btn btn--primary btn--sm" type="submit">Salvar nova senha</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- CONFIGURAÇÕES -->
+        <section data-view="configuracoes" hidden>
+          <header class="view-head">
+            <h1>Configurações</h1>
+          </header>
+          <form class="panel" id="settings-form" novalidate>
+            <div class="fields">
+              <div class="field">
+                <label for="s-nome">Nome da barbearia</label>
+                <input id="s-nome" name="nome" required />
+              </div>
+              <div class="field">
+                <label for="s-whatsapp">WhatsApp (com DDD)</label>
+                <input id="s-whatsapp" name="whatsapp" type="tel" required placeholder="(62) 99999-8888" />
+                <small>Número que recebe os clientes vindos do botão do site.</small>
+              </div>
+              <div class="field field--full">
+                <label for="s-slogan">Slogan</label>
+                <input id="s-slogan" name="slogan" maxlength="120" />
+              </div>
+              <div class="field field--full">
+                <label for="s-endereco">Endereço</label>
+                <input id="s-endereco" name="endereco" required placeholder="Rua, número, setor — Goiânia - GO" />
+                <small>Usado no site e no mapa. Enquanto não houver endereço definido, fica "Goiânia - GO".</small>
+              </div>
+              <div class="field">
+                <label for="s-abertura">Abre às</label>
+                <input id="s-abertura" name="abertura" type="time" required step="1800" />
+              </div>
+              <div class="field">
+                <label for="s-fechamento">Fecha às</label>
+                <input id="s-fechamento" name="fechamento" type="time" required step="1800" />
+              </div>
+              <fieldset class="field field--full days-field">
+                <legend>Dias de funcionamento</legend>
+                <div class="days" id="s-dias"></div>
+              </fieldset>
+              <div class="field">
+                <label for="s-capacidade">Atendimentos simultâneos</label>
+                <input id="s-capacidade" name="capacidade" type="number" min="1" max="20" required />
+                <small>Quantas cadeiras/barbeiros atendem ao mesmo tempo.</small>
+              </div>
+            </div>
+            <button class="btn btn--primary btn--sm" type="submit">Salvar configurações</button>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <!-- Modal de serviço -->
+    <dialog class="dialog" id="service-dialog" aria-labelledby="service-dialog-title">
+      <form method="dialog" class="panel" id="service-form" novalidate>
+        <h2 class="panel__title" id="service-dialog-title">Serviço</h2>
+        <input type="hidden" name="id" />
+        <div class="fields">
+          <div class="field field--full">
+            <label for="sv-nome">Nome</label>
+            <input id="sv-nome" name="nome" required maxlength="60" />
+          </div>
+          <div class="field field--full">
+            <label for="sv-descricao">Descrição</label>
+            <textarea id="sv-descricao" name="descricao" maxlength="200"></textarea>
+          </div>
+          <div class="field">
+            <label for="sv-preco">Preço (R$)</label>
+            <input id="sv-preco" name="preco" inputmode="decimal" required placeholder="45,00" />
+          </div>
+          <div class="field">
+            <label for="sv-duracao">Duração (min)</label>
+            <input id="sv-duracao" name="duracaoMin" type="number" min="5" max="480" step="5" required />
+          </div>
+          <div class="field">
+            <label for="sv-ordem">Ordem no site</label>
+            <input id="sv-ordem" name="ordem" type="number" min="0" step="1" />
+          </div>
+          <div class="field">
+            <label class="check check--inline"><input type="checkbox" name="ativo" checked /> Ativo (aparece no site)</label>
+          </div>
+        </div>
+        <p class="form-error" id="service-error" role="alert"></p>
+        <div class="dialog__actions">
+          <button class="btn btn--ghost btn--sm" type="button" value="cancel" id="service-cancel">Cancelar</button>
+          <button class="btn btn--primary btn--sm" type="submit">Salvar</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

@@ -6,13 +6,13 @@
     <title>Painel · Barbearia Quero</title>
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#0f0e0c" />
-    <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="../img/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Oswald:wght@400;500;600;700&display=swap" />
-    <link rel="stylesheet" href="/css/style.css" />
-    <link rel="stylesheet" href="/css/admin.css" />
-    <script type="module" src="/js/admin.js"></script>
+    <link rel="stylesheet" href="../css/style.css" />
+    <link rel="stylesheet" href="../css/admin.css" />
+    <script type="module" src="../js/admin.js"></script>
   </head>
   <body class="admin">
     <!-- LOGIN -->
@@ -40,16 +40,17 @@
             <input id="login-pass" name="senha" type="password" autocomplete="current-password" required />
           </div>
         </div>
+        <p class="demo-note" id="demo-login-hint" hidden></p>
         <p class="form-error" id="login-error" role="alert"></p>
         <button class="btn btn--primary btn--block" type="submit">Entrar</button>
-        <a class="login__back" href="/">← Voltar ao site</a>
+        <a class="login__back" href="../">← Voltar ao site</a>
       </form>
     </main>
 
     <!-- PAINEL -->
     <div id="app-view" class="admin-shell" hidden>
       <aside class="sidebar">
-        <a class="logo" href="/admin/" aria-label="Painel da Barbearia Quero">
+        <a class="logo" href="./" aria-label="Painel da Barbearia Quero">
           <svg class="logo__mark" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="20" cy="20" r="18.5" stroke-width="1.5" />
             <circle cx="14" cy="27" r="3.5" />
@@ -67,7 +68,7 @@
         </nav>
         <div class="sidebar__footer">
           <span class="sidebar__user" id="current-user"></span>
-          <a href="/" target="_blank" rel="noopener">Ver site ↗</a>
+          <a href="../" target="_blank" rel="noopener">Ver site ↗</a>
           <button class="btn btn--ghost btn--sm" type="button" id="logout-btn">Sair</button>
         </div>
       </aside>
