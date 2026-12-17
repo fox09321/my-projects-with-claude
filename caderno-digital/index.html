@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>Caderno Digital</title>
+  <meta name="claude:search" content="Caderno digital para celular, tablet e notebook onde se escreve à mão com caneta ou dedo, digita textos, desenha formas, cola imagens da galeria e cria stickers a partir de fotos. Tem papéis pautado, quadriculado, pontilhado, milimetrado e planners, cadernos com capas coloridas, pastas, seções e marcadores. Parece um app de anotações como um caderno de matérias digital." />
+  <meta name="description" content="Caderno digital: desenhe, escreva à mão ou no teclado, cole imagens e crie stickers. Funciona offline." />
+  <meta name="theme-color" content="#2456d6" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Caderno" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="./icons/favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+</head>
+<body>
+  <div id="app" aria-live="polite">
+    <div class="boot">
+      <img src="./icons/icon.svg" alt="" width="72" height="72" />
+      <p>Abrindo seu caderno…</p>
+    </div>
+  </div>
+  <noscript>O Caderno Digital precisa de JavaScript para funcionar.</noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

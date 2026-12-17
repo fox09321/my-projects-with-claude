@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#2456d6"/>
+  <g transform="translate(256 256) scale(0.74) translate(-256 -256)">
+    <g transform="rotate(-6 256 256)">
+      <rect x="132" y="92" width="252" height="328" rx="26" fill="#ffffff"/>
+      <path d="M182 170h160M182 214h160M182 258h160M182 302h112M182 346h84" stroke="#b9cbf5" stroke-width="10" stroke-linecap="round"/>
+      <g fill="#16275c">
+        <rect x="110" y="136" width="46" height="16" rx="8"/>
+        <rect x="110" y="190" width="46" height="16" rx="8"/>
+        <rect x="110" y="244" width="46" height="16" rx="8"/>
+        <rect x="110" y="298" width="46" height="16" rx="8"/>
+        <rect x="110" y="352" width="46" height="16" rx="8"/>
+      </g>
+    </g>
+    <g transform="rotate(38 352 330)">
+      <rect x="326" y="190" width="54" height="196" rx="8" fill="#ffc533"/>
+      <rect x="326" y="190" width="18" height="196" fill="#ffd970"/>
+      <rect x="326" y="172" width="54" height="30" rx="7" fill="#ff8fa3"/>
+      <path d="M326 386 L353 440 L380 386 Z" fill="#f6dcb3"/>
+      <path d="M343 420 L353 440 L363 420 Z" fill="#16275c"/>
+    </g>
+  </g>
+</svg>
