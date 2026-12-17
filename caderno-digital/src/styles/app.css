@@ -629,6 +629,15 @@ input[type='range'] {
   height: 26px;
 }
 
+/* no tema escuro, um anel claro para cores muito escuras não sumirem no fundo */
+:root[data-app-theme='dark'] .swatch {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+:root[data-app-theme='dark'] .swatch[aria-selected='true'] {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
 .swatch.add {
   display: grid;
   place-items: center;
