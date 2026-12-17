@@ -382,6 +382,11 @@ select.input {
   flex-wrap: wrap;
 }
 
+/* slider dentro de uma linha de opções ocupa o espaço livre */
+.opt-row .slider {
+  flex: 1 1 200px;
+}
+
 .chips {
   display: flex;
   gap: 6px;
@@ -504,6 +509,7 @@ select.input {
 .slider-head {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   font-size: 0.84rem;
   color: var(--text-2);
   font-weight: 600;
@@ -776,6 +782,7 @@ input.hue::-moz-range-thumb {
   right: 0;
   bottom: 0;
   top: auto !important;
+  width: auto;
   max-width: none;
   max-height: 82vh;
   border-radius: 20px 20px 0 0;
@@ -1174,6 +1181,28 @@ body:has(.tb-bottom) .toasts {
   max-width: 190px;
 }
 
+@media (max-width: 640px) {
+  .sort-wrap {
+    position: relative;
+    justify-content: center;
+    width: 40px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .sort-wrap .input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
 .lib-body {
   flex: 1;
   overflow: auto;
@@ -1557,6 +1586,11 @@ body:has(.tb-bottom) .toasts {
 .tb-tools::-webkit-scrollbar,
 .tb-context::-webkit-scrollbar {
   display: none;
+}
+
+.tb-tools > *,
+.tb-context > * {
+  flex-shrink: 0;
 }
 
 .tb-tools {
@@ -2028,7 +2062,7 @@ body:has(.tb-bottom) .toasts {
 /* ------------------------------------------------------------------ */
 
 .pages-panel {
-  width: 236px;
+  width: 252px;
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
@@ -2046,7 +2080,7 @@ body:has(.tb-bottom) .toasts {
 .pp-head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   padding: 8px 6px 6px 12px;
 }
 
@@ -2057,8 +2091,12 @@ body:has(.tb-bottom) .toasts {
 
 .pp-head .seg button {
   min-height: 28px;
-  padding: 0 8px;
-  font-size: 0.78rem;
+  padding: 0 7px;
+  font-size: 0.75rem;
+}
+
+.pp-head .icon-btn {
+  flex: 0 0 auto;
 }
 
 .pp-search-row {
@@ -2139,7 +2177,9 @@ body:has(.tb-bottom) .toasts {
 .pp-item {
   display: grid;
   gap: 4px;
-  margin: 0 0 12px;
+  width: 100%;
+  max-width: 184px;
+  margin: 0 auto 12px;
   position: relative;
 }
 

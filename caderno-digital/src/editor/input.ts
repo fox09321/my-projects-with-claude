@@ -221,7 +221,11 @@ export class InputController {
     if (mouseNav || ed.toolId === 'hand') return this.startPan(p);
 
     let tool = ed.tool;
-    if (e.pointerType === 'pen' && (e.buttons & 32 || e.button === 5 || e.buttons & 2)) tool = ed.tools.eraser;
+    if (e.pointerType === 'pen' && (e.buttons & 32 || e.button === 5 || e.buttons & 2)) {
+      // botão lateral / ponta borracha: apaga sem trocar de ferramenta (e some com o cursor da atual)
+      tool = ed.tools.eraser;
+      if (tool !== ed.tool) ed.tool.hover(null);
+    }
     if (!this.startTool(p, e, tool)) this.startPan(p);
   };
 

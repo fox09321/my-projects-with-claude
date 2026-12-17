@@ -9,7 +9,7 @@ import { bumpFontEpoch } from '../render/renderer';
 import { takeSharedFiles, takeStartAction } from '../platform';
 import { LibraryView } from './library';
 import { NotebookView } from './notebook-view';
-import { toast } from './overlay';
+import { dismissActionToasts, toast } from './overlay';
 import { createWelcomeNotebook } from './welcome';
 import { newNotebookDialog } from './notebook-dialogs';
 import { applyTheme, watchTheme } from './theme';
@@ -106,6 +106,7 @@ export class App {
     const old = this.view;
     this.view = v;
     if (old) await old.destroy();
+    dismissActionToasts();
     this.root.replaceChildren(v.el);
   }
 
@@ -125,6 +126,7 @@ export class App {
     const pages = await this.repo.getPages(id);
     if (this.view) await this.view.destroy();
     this.view = null;
+    dismissActionToasts();
     const v = new NotebookView(this, nb, pages);
     this.view = v;
     this.root.replaceChildren(v.el);

@@ -207,8 +207,13 @@ export class Editor {
     this.notebook = { ...this.notebook, sections };
   }
 
+  /** Rótulos de seção só aparecem quando há mais de uma seção com páginas. */
+  private hasSectionLabels(): boolean {
+    return this.notebook.sections.filter((s) => s.pageIds.length).length > 1;
+  }
+
   relayout(): void {
-    const multi = this.notebook.sections.filter((s) => s.pageIds.length).length > 1;
+    const multi = this.hasSectionLabels();
     const slots: Slot[] = [];
     let y = 0;
     this.notebook.sections.forEach((sec, si) => {
@@ -283,6 +288,8 @@ export class Editor {
     if (w === this.viewW && h === this.viewH && dpr === this.dpr) return;
     const first = this.viewW === 0;
     const centerDoc = this.camera.toDoc({ x: this.viewW / 2, y: this.viewH / 2 });
+    // estava em "ajustar à largura"? então continua ajustado (ex.: abrir o painel de páginas, girar o tablet)
+    const wasFit = !first && Math.abs(this.camera.zoom / this.fitZoom() - 1) < 0.02;
     this.viewW = w;
     this.viewH = h;
     this.dpr = dpr;
@@ -296,7 +303,7 @@ export class Editor {
     if (!first) {
       // mantém o mesmo ponto do documento no centro (ex.: girar o tablet)
       const fit = this.fitZoom();
-      if (this.camera.zoom < fit * 0.999 || Math.abs(this.camera.zoom - fit) < 0.02) this.camera.zoom = fit;
+      if (wasFit || this.camera.zoom < fit * 0.999 || Math.abs(this.camera.zoom - fit) < 0.02) this.camera.zoom = fit;
       this.camera.x = w / 2 - centerDoc.x * this.camera.zoom;
       this.camera.y = h / 2 - centerDoc.y * this.camera.zoom;
     }
@@ -362,7 +369,9 @@ export class Editor {
   scrollToPage(id: ID, animate = true): void {
     const s = this.slotById.get(id);
     if (!s) return;
-    const target = { zoom: this.camera.zoom, x: this.camera.x, y: VIEW_PAD + 8 - s.y * this.camera.zoom };
+    // Na 1ª página de uma seção, deixa à vista o rótulo da seção desenhado acima dela.
+    const head = s.sectionStart && this.hasSectionLabels() ? SECTION_HEADER * this.camera.zoom : 0;
+    const target = { zoom: this.camera.zoom, x: this.camera.x, y: VIEW_PAD + 8 + head - s.y * this.camera.zoom };
     if (animate) this.animateCamera(target);
     else {
       Object.assign(this.camera, target);
@@ -507,7 +516,7 @@ export class Editor {
     const z = this.camera.zoom;
     const { w: pw, h: ph } = this.pageSize;
     this.images.nextFrame();
-    const sectionsMulti = this.notebook.sections.filter((s) => s.pageIds.length).length > 1;
+    const sectionsMulti = this.hasSectionLabels();
     for (const slot of this.slots) {
       const sx = this.camera.x;
       const sy = this.camera.y + slot.y * z;

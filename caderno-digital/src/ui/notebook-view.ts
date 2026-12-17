@@ -8,7 +8,7 @@ import { prepareImage, storeAsset } from '../storage/assets';
 import { settings } from '../storage/settings';
 import { canSaveFiles, whenSaveReady } from '../platform';
 import type { App } from './app';
-import { h, icon, iconButton, isNarrow } from './dom';
+import { h, icon, iconButton, isCoarse, isNarrow } from './dom';
 import { closeAllPopovers, confirmDialog, menu, openDialog, popover, promptDialog, toast, type MenuItem } from './overlay';
 import { colorPicker } from './color-picker';
 import { Toolbar } from './toolbar';
@@ -348,7 +348,7 @@ export class NotebookView {
         },
       },
       { label: 'Configurações', icon: 'settings', run: () => openSettingsDialog(this.app) },
-      { label: 'Atalhos do teclado', icon: 'keyboard', run: () => shortcutsDialog() },
+      isCoarse() && isNarrow() ? null : { label: 'Atalhos do teclado', icon: 'keyboard', run: () => shortcutsDialog() },
       'sep',
       { label: 'Limpar esta página', icon: 'eraser', danger: true, run: () => this.clearPage() },
     ], { title: ed.notebook.title });

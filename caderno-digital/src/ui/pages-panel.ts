@@ -8,7 +8,7 @@ import { pageThumb } from './visuals';
 import { openPaperDialog } from './paper-dialog';
 
 const OPEN_KEY = 'caderno-digital:pages-open';
-const THUMB_W = 128;
+const THUMB_W = 184;
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const safeColor = (c: string) => (isValidHex(c) ? c : '#8a8f99');
@@ -40,7 +40,7 @@ export class PagesPanel {
     this.search = h('input', {
       type: 'search',
       class: 'input sm pp-search',
-      placeholder: 'Buscar texto nas páginas',
+      placeholder: 'Buscar texto',
       'aria-label': 'Buscar texto nas páginas',
       oninput: debounce(() => {
         this.query = norm(this.search.value.trim());

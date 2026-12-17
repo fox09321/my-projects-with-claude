@@ -14,7 +14,7 @@ export function toast(msg: string, opts: { action?: { label: string; run: () => 
   // com um diálogo modal aberto, só o que está dentro dele fica visível por cima do fundo escurecido
   const host = document.querySelector<HTMLElement>('dialog[open]:not(.closing)') ?? document.body;
   if (toastHost.parentElement !== host) host.append(toastHost);
-  const t = h('div', { class: 'toast' + (opts.error ? ' error' : '') }, h('span', null, msg));
+  const t = h('div', { class: 'toast' + (opts.error ? ' error' : '') + (opts.action ? ' has-action' : '') }, h('span', null, msg));
   const remove = () => {
     t.classList.add('out');
     setTimeout(() => t.remove(), 220);
@@ -35,6 +35,11 @@ export function toast(msg: string, opts: { action?: { label: string; run: () => 
   toastHost.append(t);
   while (toastHost.children.length > 3) toastHost.firstElementChild!.remove();
   setTimeout(remove, opts.ms ?? (opts.action ? 5200 : 2600));
+}
+
+/** Remove os toasts com ação (ex.: "Desfazer"): a ação pertence à tela que está saindo. */
+export function dismissActionToasts(): void {
+  toastHost?.querySelectorAll('.toast.has-action').forEach((t) => t.remove());
 }
 
 /* ================================================================== */
